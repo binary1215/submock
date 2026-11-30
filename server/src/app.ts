@@ -1,0 +1,111 @@
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import type { KeyRing } from "./auth.js";
+import { errorBody, sendJson, serveTurn, type FrontDeps } from "./front.js";
+import { ProxyError, type JsonObject, type Protocol } from "./types.js";
+
+const MAX_BODY = 32 * 1024 * 1024;
+
+async function readJson(req: IncomingMessage): Promise<JsonObject> {
+  const type = String(req.headers["content-type"] ?? "").split(";")[0].trim().toLowerCase();
+  if (type !== "application/json") throw new ProxyError(415, "unsupported_media_type", "Content-Type must be application/json.");
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > MAX_BODY) throw new ProxyError(413, "request_too_large", "Request body is too large.");
+    chunks.push(chunk);
+  }
+  let body: unknown;
+  try { body = JSON.parse(Buffer.concat(chunks).toString("utf8")); }
+  catch { throw new ProxyError(400, "invalid_json", "Request body must be valid JSON."); }
+  if (!body || typeof body !== "object" || Array.isArray(body)) throw new ProxyError(400, "invalid_json", "Request body must be a JSON object.");
+  return body as JsonObject;
+}
+
+export interface AppDeps extends FrontDeps {
+  keys: KeyRing;
+}
+
+/** HTTP surface: /v1/messages, /v1/responses(/compact), /v1/images/generations, /v1/models, /health. */
+export function createApp(deps: AppDeps): Server {
+  return createServer((req, res) => {
+    void handle(req, res, deps).catch(() => {
+      if (!res.headersSent) sendJson(res, 500, { error: { type: "server_error", code: "internal_error", message: "Internal error." } });
+      else res.destroy();
+    });
+  });
+}
+
+async function handle(req: IncomingMessage, res: ServerResponse, deps: AppDeps): Promise<void> {
+  const path = (req.url ?? "/").split("?")[0];
+  const front: Protocol = path.startsWith("/v1/messages") ? "messages" : "responses";
+
+  if (req.method === "GET" && path === "/health") {
+    sendJson(res, 200, { status: "ok" });
+    return;
+  }
+
+  const principal = deps.keys.authenticate(req);
+  if (!principal) {
+    sendJson(res, 401, errorBody(front, 401, "invalid_api_key", "Missing or invalid API key."));
+    return;
+  }
+
+  try {
+    if (req.method === "GET" && path === "/v1/models") return sendModels(req, res, deps);
+    if (req.method === "GET" && path === "/v1/status") return await sendStatus(res, deps);
+    if (req.method !== "POST") throw new ProxyError(404, "not_found", "Not found.");
+
+    if (path === "/v1/messages/count_tokens") {
+      throw new ProxyError(501, "count_tokens_unsupported", "Token counting is not available on subscription backends.");
+    }
+    const body = await readJson(req);
+    if (path === "/v1/messages") return await serveTurn("messages", body, principal, res, deps);
+    if (path === "/v1/responses") return await serveTurn("responses", body, principal, res, deps);
+    if (path === "/v1/responses/compact") return await extra("compact", body, principal, res, deps);
+    if (path === "/v1/images/generations") return await extra("images", body, principal, res, deps);
+    throw new ProxyError(404, "not_found", "Not found.");
+  } catch (error) {
+    const e = error instanceof ProxyError ? error : new ProxyError(500, "internal_error", "Internal error.");
+    sendJson(res, e.status, errorBody(front, e.status, e.code, e.message));
+  }
+}
+
+async function extra(kind: "compact" | "images", body: JsonObject, principal: string, res: ServerResponse, deps: AppDeps): Promise<void> {
+  // Images route to the provider that offers them; compaction routes by model.
+  const route = kind === "compact" ? deps.registry.routes.get(String(body.model ?? "")) : undefined;
+  const provider = kind === "compact"
+    ? (route ? deps.providers.get(route.provider) : undefined)
+    : [...deps.providers.values()].find(p => p.images);
+  const fn = provider?.[kind];
+  if (!provider || !fn) throw new ProxyError(kind === "compact" && !route ? 404 : 501, `${kind}_unavailable`, `No enabled provider supports ${kind}.`);
+  if (deps.breaker.isOpen(provider.id)) throw new ProxyError(503, "provider_blocked", `Provider '${provider.id}' is paused after an account block signal.`);
+  const controller = new AbortController();
+  res.once("close", () => { if (!res.writableFinished) controller.abort(); });
+  try {
+    const result = await fn.call(provider, { ...body, ...(route ? { model: route.model } : {}) },
+      { requestId: `req_${Date.now()}`, principal, model: route?.model ?? String(body.model ?? ""), signal: controller.signal });
+    sendJson(res, 200, result);
+  } catch (error) {
+    if (error instanceof ProxyError && error.accountBlocked) deps.breaker.trip(provider.id, error.code);
+    throw error;
+  }
+}
+
+function sendModels(req: IncomingMessage, res: ServerResponse, deps: AppDeps): void {
+  const routes = deps.registry.list().filter(r => deps.providers.has(r.provider) && !r.protocol);
+  if (req.headers["anthropic-version"]) {
+    const data = routes.map(r => ({ type: "model", id: r.alias, display_name: r.alias, created_at: "2026-01-01T00:00:00Z" }));
+    sendJson(res, 200, { data, has_more: false, first_id: data[0]?.id ?? null, last_id: data.at(-1)?.id ?? null });
+  } else {
+    sendJson(res, 200, { object: "list", data: routes.map(r => ({ id: r.alias, object: "model", created: 0, owned_by: r.provider })) });
+  }
+}
+
+async function sendStatus(res: ServerResponse, deps: AppDeps): Promise<void> {
+  const out: JsonObject = {};
+  for (const [id, p] of deps.providers) {
+    out[id] = deps.breaker.isOpen(id) ? { state: "blocked", ...deps.breaker.info(id) } : await p.status().catch(() => ({ state: "error" }));
+  }
+  sendJson(res, 200, { providers: out });
+}
