@@ -369,3 +369,73 @@ model_list:
     model_info:
       mode: "responses"
       supports_function_calling: true
+  - model_name: "gemini-4-neon-high"
+    litellm_params:
+      model: "openai/gemini-4-neon-high"
+      api_base: "http://YOUR_AGY_BRIDGE_HOST:18080/v1"
+      api_key: "os.environ/AGY_BRIDGE_API_KEY"
+    model_info:
+      mode: "chat"
+      supported_endpoints: ["/v1/chat/completions", "/v1/responses"]
+      supports_function_calling: true
+      supports_native_streaming: true
+  - model_name: "gemini-4-neon-medium"
+    litellm_params:
+      model: "openai/gemini-4-neon-medium"
+      api_base: "http://YOUR_AGY_BRIDGE_HOST:18080/v1"
+      api_key: "os.environ/AGY_BRIDGE_API_KEY"
+    model_info:
+      mode: "chat"
+      supported_endpoints: ["/v1/chat/completions", "/v1/responses"]
+      supports_function_calling: true
+      supports_native_streaming: true
+  - model_name: "gemini-4-neon-low"
+    litellm_params:
+      model: "openai/gemini-4-neon-low"
+      api_base: "http://YOUR_AGY_BRIDGE_HOST:18080/v1"
+      api_key: "os.environ/AGY_BRIDGE_API_KEY"
+    model_info:
+      mode: "chat"
+      supported_endpoints: ["/v1/chat/completions", "/v1/responses"]
+      supports_function_calling: true
+      supports_native_streaming: true
+  - model_name: "gemini-4-hydrogen-high"
+    litellm_params:
+      model: "openai/gemini-4-hydrogen-high"
+      api_base: "http://YOUR_AGY_BRIDGE_HOST:18080/v1"
+      api_key: "os.environ/AGY_BRIDGE_API_KEY"
+    model_info:
+      mode: "chat"
+      supported_endpoints: ["/v1/chat/completions", "/v1/responses"]
+      supports_function_calling: true
+      supports_native_streaming: true
+  - model_name: "gemini-4-hydrogen-medium"
+    litellm_params:
+      model: "openai/gemini-4-hydrogen-medium"
+      api_base: "http://YOUR_AGY_BRIDGE_HOST:18080/v1"
+      api_key: "os.environ/AGY_BRIDGE_API_KEY"
+    model_info:
+      mode: "chat"
+      supported_endpoints: ["/v1/chat/completions", "/v1/responses"]
+      supports_function_calling: true
+      supports_native_streaming: true
+  - model_name: "gemini-4-carbon-high"
+    litellm_params:
+      model: "openai/gemini-4-carbon-high"
+      api_base: "http://YOUR_AGY_BRIDGE_HOST:18080/v1"
+      api_key: "os.environ/AGY_BRIDGE_API_KEY"
+    model_info:
+      mode: "chat"
+      supported_endpoints: ["/v1/chat/completions", "/v1/responses"]
+      supports_function_calling: true
+      supports_native_streaming: true
+  - model_name: "gemini-4-carbon-medium"
+    litellm_params:
+      model: "openai/gemini-4-carbon-medium"
+      api_base: "http://YOUR_AGY_BRIDGE_HOST:18080/v1"
+      api_key: "os.environ/AGY_BRIDGE_API_KEY"
+    model_info:
+      mode: "chat"
+      supported_endpoints: ["/v1/chat/completions", "/v1/responses"]
+      supports_function_calling: true
+      supports_native_streaming: true
