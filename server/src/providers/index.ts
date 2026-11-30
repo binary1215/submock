@@ -9,6 +9,7 @@ const factories: Record<string, () => Promise<{ create(config: Config): Provider
   claude: () => import("./claude/index.js"),
   chatgpt: () => import("./chatgpt/index.js"),
   grok: () => import("./grok/index.js"),
+  gemini: () => import("./gemini/index.js"),
 };
 
 export async function createProviders(enabled: Set<string>, config: Config): Promise<Map<string, Provider>> {

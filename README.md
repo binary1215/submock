@@ -1,11 +1,12 @@
 # submock
 
-**One proxy** that lets any Anthropic-Messages or OpenAI-Responses client use personal **Claude, ChatGPT and Grok subscriptions** (Gemini planned, off by default).
+**One proxy** that lets any Anthropic-Messages or OpenAI-Responses client use personal **Claude, ChatGPT and Grok subscriptions**, plus **Gemini** through the official `agy` CLI (opt-in, unverified against the real binary yet).
 
 ```text
 Claude Code ── /v1/messages ──┐                          ┌─ claude  : official Claude CLI (Agent SDK worker)   [messages]
 Codex/OpenCode ─ /v1/responses ┼─ router (model → provider) ┼─ chatgpt : ChatGPT Codex backend (OAuth)            [responses]
-LiteLLM ───────────────────────┘                          └─ grok    : api.x.ai with xAI OAuth (as LiteLLM does)  [responses]
+LiteLLM ───────────────────────┘                          ├─ grok    : api.x.ai with xAI OAuth (as LiteLLM does)  [responses]
+                                                           └─ gemini  : official agy CLI, opt-in                 [responses]
 ```
 
 - Same protocol on both sides → events pass through untouched. Otherwise a Messages ⇄ Responses translator maps the request and the SSE stream.
@@ -37,12 +38,14 @@ docker compose up -d
 ```
 An existing GPTMock `auth.json` can be copied into the `router-data` volume under `chatgpt/`.
 
+**Gemini (opt-in).** Antigravity's terms forbid third-party software using the subscription and accounts have been suspended for it (DESIGN.md §7). If you accept that on a dedicated account: `docker compose run --rm -it router agy` (one interactive login), set `ENABLE_PROVIDERS=gemini`, and work through [spike/agy/SPIKE.md](spike/agy/SPIKE.md) first. The provider runs `agy` with every built-in tool denied (`GEMINI_MANAGE_SETTINGS=true` writes the policy), relays client tools through a local MCP broker, paces turns, and stops on 429 or `TOS_VIOLATION`.
+
 ## Develop
 ```sh
 cd server && npm ci && npm test                       # proxy (no network, no credentials)
 cd server/worker/claude && npm ci && npm test         # Claude CLI worker
 ```
-Layout: `server/src/{front,app,registry,state,sse,breaker}.ts` core · `server/src/translate/` protocol translators · `server/src/providers/{claude,chatgpt,grok}/` drivers · `server/worker/claude/` Agent SDK worker.
+Layout: `server/src/{front,app,registry,state,sse,breaker}.ts` core · `server/src/translate/` protocol translators · `server/src/providers/{claude,chatgpt,grok,gemini}/` drivers · `server/worker/claude/` Agent SDK worker.
 
 `providers/claude` and `providers/chatgpt` are the original claudemock / GPTMock trees (git subtree) kept as reference until the cut-over is verified; `gateway/` generates a LiteLLM model list for the old multi-proxy layout and will be updated for the single proxy.
 
