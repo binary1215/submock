@@ -5,6 +5,7 @@
 #   docker compose run --rm -p 127.0.0.1:1455:1455 router node dist/providers/chatgpt/login.js
 #   docker compose run --rm router node dist/providers/grok/login.js --device
 #   docker compose run --rm -it router claude auth login     # only for CLAUDE_AUTH_SOURCE=claude_cli
+#   docker compose run --rm -it router agy                    # gemini (opt-in): one interactive login
 #   docker compose up -d
 #
 # LiteLLM (separate stack) reaches the proxy on LAN_BIND_IP:ROUTER_PORT with a PROXY_API_KEYS key.
@@ -32,11 +33,14 @@ services:
       GROK_WIRE: ${GROK_WIRE:-responses}
       CHATGPT_OUTPUT_TOKEN_POLICY: ${CHATGPT_OUTPUT_TOKEN_POLICY:-omit}
       CHATGPT_LOGIN_BIND: 0.0.0.0
+      # gemini is disabled in registry/models.toml; enabling it accepts the risks in DESIGN.md §7
+      GEMINI_MANAGE_SETTINGS: ${GEMINI_MANAGE_SETTINGS:-true}
     ports:
       - "${LAN_BIND_IP:?Set the host LAN IP LiteLLM uses}:${ROUTER_PORT:-18080}:8080"
     volumes:
       - router-data:/data             # chatgpt/ and grok/ auth.json, breaker state
       - claude-config:/home/node/.claude
+      - gemini-config:/home/node/.gemini      # agy settings, conversations (credentials: OS keyring, see spike S1b)
     read_only: true
     tmpfs:
       - /tmp:size=256m,mode=1777
@@ -54,3 +58,4 @@ services:
 volumes:
   router-data:
   claude-config:
+  gemini-config:

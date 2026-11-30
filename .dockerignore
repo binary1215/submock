@@ -1,0 +1,11 @@
+.git
+.claude
+**/node_modules
+**/dist
+providers
+spike
+gateway
+*.md
+!server/assets/**
+.env
+registry/hosts.local.toml
