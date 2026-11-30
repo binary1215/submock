@@ -12,9 +12,9 @@
 //   node fetch-agy.mjs <output-path>
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { chmodSync, mkdtempSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { arch, platform, tmpdir } from "node:os";
-import { join } from "node:path";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { arch, platform } from "node:os";
+import { dirname, join } from "node:path";
 
 const BASE = process.env.AGY_DOWNLOAD_BASE ?? "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app";
 const out = process.argv[2];
@@ -47,7 +47,9 @@ const payload = await get(url);
 const actual = createHash("sha512").update(payload).digest("hex");
 if (actual !== sha512) throw new Error("agy checksum mismatch; aborting");
 
-const work = mkdtempSync(join(tmpdir(), "agy-"));
+// Stage next to the destination: rename() cannot cross filesystems (e.g. /tmp -> a volume).
+mkdirSync(dirname(out), { recursive: true });
+const work = mkdtempSync(join(dirname(out), ".agy-staging-"));
 let binary;
 if (/\.tar\.gz(\?|$)/.test(url)) {
   const archive = join(work, "agy.tar.gz");
@@ -60,4 +62,5 @@ if (/\.tar\.gz(\?|$)/.test(url)) {
 }
 chmodSync(binary, 0o755);
 renameSync(binary, out);
+rmSync(work, { recursive: true, force: true });
 console.log(JSON.stringify({ agy: { platform: target, version, url, sha512, bytes: readFileSync(out).length } }));
