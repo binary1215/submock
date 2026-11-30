@@ -110,25 +110,32 @@ describe("request", () => {
     assert.ok(!JSON.stringify(out).includes("secret"));
   });
 
-  test("other providers' signatures are dropped; our capsules that cannot be restored are a 409", () => {
+  test("model/provider switch and expiry drop reasoning explicitly; corruption or another key is a 409", () => {
     const sig = state.seal("openai-reasoning", reasoningItem, { provider: "chatgpt", model: "gpt-up", principal: "p1" });
     const msgs = [{ role: "assistant", content: [{ type: "thinking", thinking: "t", signature: sig }] }];
     assert.equal(req({ messages: msgs }).input.length, 1, "own capsule replays");
-    // A Claude-style signature is not ours: dropped without error.
-    assert.deepEqual(req({ messages: [{ role: "assistant", content: [{ type: "thinking", thinking: "t", signature: "EqQBCkYIBxgCKkB..." }] }] }).input, []);
-    const is409 = (e: unknown) => e instanceof ProxyError && e.status === 409 && e.code === "invalid_reasoning_state";
-    // Other provider / model / key: no silent loss.
-    for (const other of [{ ...ctx, provider: "grok" }, { ...ctx, model: "gpt-other" }, { ...ctx, principal: "p2" }]) {
-      assert.throws(() => t.request({ messages: msgs }, other), is409);
+    // A Claude-style signature is another provider's state: dropped, not reported.
+    const reports: string[] = [];
+    const withReport = (c: TranslateContext) => ({ ...c, report: (_e: string, r: string) => { reports.push(r); } });
+    assert.deepEqual(t.request({ messages: [{ role: "assistant", content: [{ type: "thinking", thinking: "t", signature: "EqQBCkYIBxgCKkB" }] }] }, withReport(ctx)).input, []);
+    assert.deepEqual(reports, []);
+    // Deliberate switch to another model or provider: continue without the old reasoning, reported.
+    for (const other of [{ ...ctx, provider: "grok" }, { ...ctx, model: "gpt-other" }]) {
+      assert.deepEqual(t.request({ messages: msgs }, withReport(other)).input, []);
     }
-    // Corrupted capsule.
-    const corrupted = sig.slice(0, -4) + (sig.endsWith("AAAA") ? "BBBB" : "AAAA");
-    assert.throws(() => req({ messages: [{ role: "assistant", content: [{ type: "thinking", thinking: "t", signature: corrupted }] }] }), is409);
-    // Expired capsule.
+    assert.deepEqual(reports, ["other_scope", "other_scope"]);
+    // Expired: continue, reported.
     const realNow = Date.now;
     Date.now = () => realNow() + 7200_000;
-    try { assert.throws(() => req({ messages: msgs }), is409); }
+    try { assert.deepEqual(t.request({ messages: msgs }, withReport(ctx)).input, []); }
     finally { Date.now = realNow; }
+    assert.equal(reports.at(-1), "expired");
+    // Same model/provider but not authentic: no silent loss.
+    const is409 = (e: unknown) => e instanceof ProxyError && e.status === 409 && e.code === "invalid_reasoning_state";
+    assert.throws(() => t.request({ messages: msgs }, { ...ctx, principal: "p2" }), is409, "another client key");
+    const body = sig.slice(sig.lastIndexOf(".") + 1);
+    const corrupted = sig.slice(0, sig.lastIndexOf(".") + 1) + (body[0] === "A" ? "B" : "A") + body.slice(1);
+    assert.throws(() => req({ messages: [{ role: "assistant", content: [{ type: "thinking", thinking: "t", signature: corrupted }] }] }), is409, "corrupted");
   });
 
   test("tools and tool_choice", () => {

@@ -28,7 +28,7 @@ const prepare = input => prepareResponsesRequest({ model, input }, options);
 
 test('separate bounded compaction capsules restore exact native blocks after process restart and omit public ID', () => {
   const sealed = compactionCodec.seal(state, context, 'cmp_cold');
-  assert(sealed.startsWith('srs1.'));
+  assert(sealed.startsWith('srs2.'));
   assert(!sealed.includes('signed-fixture'));
   const fresh = new ResponsesCompactionStateCodec(key, 600);
   assert.deepEqual(fresh.open(sealed, context), { itemId: 'cmp_cold', state });
@@ -43,7 +43,7 @@ test('separate bounded compaction capsules restore exact native blocks after pro
 
 test('compaction rejects tampering, foreign ciphertext, identity changes, rotation and wrong item IDs', () => {
   const sealed = item().encrypted_content;
-  for (const changed of [sealed.slice(0, -8) + 'ABCDEFGH', sealed.slice(0, -1), 'gAAAAforeign', sealed.replace('srs1.', 'ccpr2.'), '', 'srs1.**']) {
+  for (const changed of [sealed.slice(0, -8) + 'ABCDEFGH', sealed.slice(0, -1), 'gAAAAforeign', sealed.replace('srs2.', 'ccpr2.'), '', 'srs2.**']) {
     assert.throws(() => compactionCodec.open(changed, context), { code: 'invalid_compaction_state' });
   }
   for (const changed of [{ ...context, model: 'other' }, { ...context, principal: 'other' }, { ...context, upstream: 'other' }]) {
@@ -62,7 +62,7 @@ test('expiry, future state, malformed identity/history and decoded/wire bounds a
     assert.throws(() => timed.seal(malformed, context, 'cmp_bad'), { code: 'invalid_compaction_state' });
   }
   assert.throws(() => timed.seal({ messages: [native('user', text('x'.repeat(7 * 1024 * 1024)))] }, context, 'cmp_large'), { code: 'compaction_state_too_large' });
-  assert.throws(() => timed.open('srs1.' + 'A'.repeat(10 * 1024 * 1024), context), { code: 'invalid_compaction_state' });
+  assert.throws(() => timed.open('srs2.' + 'A'.repeat(10 * 1024 * 1024), context), { code: 'invalid_compaction_state' });
   assert.throws(() => new ResponsesCompactionStateCodec('invalid', 600));
   assert.throws(() => new ResponsesCompactionStateCodec(key, 0));
 });

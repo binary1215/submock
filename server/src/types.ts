@@ -83,11 +83,22 @@ export interface TranslateContext {
   model: string;
   /** Seal/open opaque reasoning state carried through the client. */
   state: StateSealer;
+  /**
+   * Report state that was deliberately not carried over (e.g. reasoning from another model after a
+   * model switch). The front exposes it as the `x-submock-reasoning-dropped` header and in the log.
+   */
+  report?(event: "reasoning_dropped", reason: "other_scope" | "expired"): void;
 }
+
+export type CapsuleInspection =
+  | { status: "ok"; value: JsonObject }
+  | { status: "other_scope" | "expired" | "invalid" | "foreign" };
 
 export interface StateSealer {
   seal(kind: string, value: JsonObject, aad: JsonObject): string;
-  /** Returns undefined for a capsule that is foreign, expired or tampered (caller decides to drop). */
+  /** Classify a capsule: ok, other_scope (model/provider switch), expired, invalid (corrupt/foreign key), foreign. */
+  inspect(kind: string, capsule: unknown, aad: JsonObject): CapsuleInspection;
+  /** Value of an `ok` capsule, otherwise undefined. */
   open(kind: string, capsule: string, aad: JsonObject): JsonObject | undefined;
   isCapsule(value: unknown): boolean;
 }

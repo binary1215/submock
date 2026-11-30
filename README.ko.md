@@ -183,6 +183,7 @@ LiteLLM 환경변수 `SUBMOCK_API_KEY`에는 `PROXY_API_KEYS` 중 하나를 넣�
 - **설계상 구현하지 않음:** Chat Completions, Ollama API, embeddings, `store:true` / `previous_response_id` / background Responses, 관리 화면과 키별 할당량(키·예산·로그는 LiteLLM 사용).
 - **Claude**는 공식 CLI로만 동작합니다. 특정 도구 강제 지정, sampling/stop 변경, Anthropic 서버 도구(그래서 **Claude Code의 WebSearch는 동작하지 않음**), `count_tokens`는 구독 토큰으로 API를 직접 호출해야 해서 이 프로젝트는 하지 않습니다.
 - **Messages 클라이언트로 GPT/Grok/Gemini를 쓸 때:** `cache_control`은 대응 기능이 없어 버리고, Anthropic 서버 도구는 에이전트 턴에서 빼며, 다른 provider의 thinking은 재전송하지 않습니다.
+- **대화 중 모델 전환** (Messages 클라이언트로 GPT/Grok/Gemini): 이전 모델의 숨은 reasoning은 옮길 수 없어 빼고 진행하며, 응답 헤더 `x-submock-reasoning-dropped: <개수>`와 로그로 알립니다. 보이는 대화 이력은 그대로 이어집니다. 만료된 reasoning도 같게 처리합니다. 손상된 캡슐이나 다른 클라이언트 키로 발급된 캡슐은 `409 invalid_reasoning_state`입니다. Responses 클라이언트로 Claude를 쓸 때는 claudemock의 엄격한 규칙(전환 시 409)을 유지합니다. Claude는 대기 중인 tool call 앞에 서명된 thinking을 요구하기 때문입니다.
 - **Gemini**는 텍스트 전용이고, agy 출력 파싱은 실제 바이너리로 검증되지 않았습니다.
 - 예전 claudemock·GPTMock 프록시에서 시작한 대화는 reasoning 상태를 이어 갈 수 없습니다. 새 대화로 시작하세요.
 

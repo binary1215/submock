@@ -34,6 +34,8 @@ export interface RequestLog {
   ms: number;
   usage: Usage;
   code?: string;
+  /** Reasoning items not carried over (model/provider switch, expiry). Counts only. */
+  reasoningDropped?: { other_scope: number; expired: number };
 }
 
 /** One JSON line per request. Never contains prompts, outputs, tokens or error bodies. */

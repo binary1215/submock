@@ -125,6 +125,25 @@ test("models list has OpenAI and Anthropic shapes and hides protocol-pinned lega
   assert.equal(anthropic.data[0].type, "model");
 });
 
+test("a model switch is not silent: dropped reasoning is reported in a header", async () => {
+  const { StateCodec } = await import("./state.js");
+  const { TEST_STATE_KEY } = await import("./testing/fake.js");
+  const sig = new StateCodec(TEST_STATE_KEY, 3600).seal("openai-reasoning", { id: "rs", summary: [], encrypted_content: "e" },
+    { provider: "chatgpt", model: "gpt-older", principal: "key:625faa3fbbc3d2bd" });
+  const fresh = new FakeProvider("chatgpt", "responses");
+  const s = await startTestServer([fresh], [{ alias: "gpt-x", provider: "chatgpt", model: "gpt-x" }]);
+  try {
+    const r = await s.post("/v1/messages", { model: "gpt-x", messages: [
+      { role: "user", content: "hi" },
+      { role: "assistant", content: [{ type: "thinking", thinking: "t", signature: sig }, { type: "text", text: "ok" }] },
+      { role: "user", content: "again" },
+    ] });
+    assert.equal(r.status, 200);
+    assert.equal(r.headers.get("x-submock-reasoning-dropped"), "1");
+    assert.ok(!fresh.received[0].input.some((i: { type: string }) => i.type === "reasoning"), "old model's reasoning not forwarded");
+  } finally { await s.close(); }
+});
+
 test("image generation is bounded by the upstream timeout even if the provider ignores cancellation", async () => {
   const hanging = new FakeProvider("chatgpt", "responses");
   let aborted = false;

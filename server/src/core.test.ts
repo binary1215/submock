@@ -34,6 +34,25 @@ test("state capsules round-trip and reject other bindings, tampering and other k
   assert.throws(() => new StateCodec("short", 3600));
 });
 
+test("capsule inspection separates a model switch, expiry, corruption and another key", () => {
+  const codec = new StateCodec(TEST_STATE_KEY, 3600);
+  const aad = { provider: "chatgpt", model: "gpt-x", principal: "key:1" };
+  const capsule = codec.seal("reasoning", { id: "rs" }, aad);
+  assert.equal(codec.inspect("reasoning", capsule, aad).status, "ok");
+  assert.equal(codec.inspect("reasoning", capsule, { ...aad, model: "gpt-y" }).status, "other_scope");
+  assert.equal(codec.inspect("reasoning", capsule, { ...aad, provider: "grok" }).status, "other_scope");
+  assert.equal(codec.inspect("reasoning", capsule, { ...aad, principal: "key:2" }).status, "invalid");
+  assert.equal(codec.inspect("reasoning", capsule.slice(0, -3) + "AAA", aad).status, "invalid");
+  assert.equal(codec.inspect("reasoning", "EqQBCkYIBxgCKkB", aad).status, "foreign");
+  // The readable scope is authenticated: moving a capsule under another scope fails authentication.
+  const other = codec.seal("reasoning", { id: "rs" }, { ...aad, model: "gpt-y" });
+  const swapped = capsule.slice(0, 5) + other.slice(5, 17) + capsule.slice(17);
+  assert.equal(codec.inspect("reasoning", swapped, { ...aad, model: "gpt-y" }).status, "invalid");
+  const realNow = Date.now;
+  Date.now = () => realNow() + 7200_000;
+  try { assert.equal(codec.inspect("reasoning", capsule, aad).status, "expired"); } finally { Date.now = realNow; }
+});
+
 test("large state capsules that can be issued can also be opened (no issue/restore size mismatch)", async () => {
   const { MAX_STATE_PLAINTEXT_BYTES, MAX_CAPSULE_CHARS } = await import("./state.js");
   const codec = new StateCodec(TEST_STATE_KEY, 3600);

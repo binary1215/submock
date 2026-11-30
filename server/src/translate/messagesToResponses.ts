@@ -90,15 +90,21 @@ function convertMessages(messages: JsonObject[], ctx: TranslateContext): JsonObj
         flush();
         input.push({ type: "function_call", call_id: String(block.id ?? ""), name: String(block.name ?? ""), arguments: JSON.stringify(block.input ?? {}) });
       } else if (block.type === "thinking") {
-        // A signature that is not one of our capsules belongs to another provider (e.g. Claude): drop it.
-        if (!ctx.state.isCapsule(block.signature)) continue;
-        // Our capsule must open. A corrupted, expired, or other-model/provider/key capsule would otherwise
-        // become a successful call that silently lost reasoning continuity.
-        const item = ctx.state.open(REASONING_KIND, block.signature, aadOf(ctx));
-        if (!item) {
-          throw new ProxyError(409, "invalid_reasoning_state",
-            "A thinking block's reasoning state cannot be restored (corrupted, expired, or produced by another model, provider or key). Continue with the original model or start a new conversation.");
+        const found = ctx.state.inspect(REASONING_KIND, block.signature, aadOf(ctx));
+        // Not one of our capsules (e.g. a Claude signature from an earlier Claude turn): another provider's state.
+        if (found.status === "foreign") continue;
+        // A model/provider switch or an old conversation: the reasoning is not transferable, the visible
+        // history is. Continue without it, but say so (header + log), never silently.
+        if (found.status === "other_scope" || found.status === "expired") {
+          ctx.report?.("reasoning_dropped", found.status);
+          continue;
         }
+        // Same model and provider but not authentic: corrupted, tampered, or another client key.
+        if (found.status !== "ok") {
+          throw new ProxyError(409, "invalid_reasoning_state",
+            "A thinking block's reasoning state is corrupted or was issued to another client key. Remove it or start a new conversation.");
+        }
+        const item = found.value;
         if (typeof item.encrypted_content === "string") {
           flush();
           input.push({ type: "reasoning", id: item.id, summary: Array.isArray(item.summary) ? item.summary : [], encrypted_content: item.encrypted_content });

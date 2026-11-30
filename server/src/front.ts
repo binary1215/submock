@@ -90,7 +90,11 @@ export async function serveTurn(front: Protocol, body: JsonObject, principal: st
   const timer = setTimeout(() => controller.abort(), deps.timeoutMs);
   timer.unref();
 
-  const tctx = { principal, provider: provider.id, model: route.model, state: deps.state };
+  const dropped = { other_scope: 0, expired: 0 };
+  const tctx = {
+    principal, provider: provider.id, model: route.model, state: deps.state,
+    report: (_event: "reasoning_dropped", reason: "other_scope" | "expired") => { dropped[reason]++; },
+  };
   const acc = accumulator(front);
   let call: ProviderCall | undefined;
   let mapper: ReturnType<ReturnType<typeof translatorFor>["events"]> | undefined;
@@ -104,6 +108,8 @@ export async function serveTurn(front: Protocol, body: JsonObject, principal: st
     const translator = translatorFor(front, provider.protocol);
     const nativeBody = { ...translator.request(body, tctx), stream: true };
     mapper = translator.events(body, tctx);
+    const droppedTotal = dropped.other_scope + dropped.expired;
+    if (droppedTotal) res.setHeader("x-submock-reasoning-dropped", String(droppedTotal));
     call = await provider.open(nativeBody, { requestId, principal, model: route.model, signal: controller.signal });
 
     let terminal: JsonObject | undefined;
@@ -161,6 +167,8 @@ export async function serveTurn(front: Protocol, body: JsonObject, principal: st
     res.off("close", onClose);
     call?.close();
     // Partial streams carry placeholder counters (e.g. message_start zeros); only a completed turn reports usage.
-    logRequest({ ...log, status, outcome, ms: Date.now() - started, usage: outcome === "success" ? usageOf(front, acc.result()) : {}, code });
+    const reasoningDropped = dropped.other_scope + dropped.expired ? { ...dropped } : undefined;
+    logRequest({ ...log, status, outcome, ms: Date.now() - started, usage: outcome === "success" ? usageOf(front, acc.result()) : {}, code,
+      ...(reasoningDropped ? { reasoningDropped } : {}) });
   }
 }

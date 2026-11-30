@@ -183,6 +183,7 @@ All settings are environment variables (see [`compose.yaml`](compose.yaml) and [
 - **Not implemented by design:** Chat Completions, Ollama API, embeddings, `store:true` / `previous_response_id` / background Responses, admin UI and per-key quotas (use LiteLLM for keys, budgets and logs).
 - **Claude** runs only through the official CLI. Forcing a specific tool, sampling/stop overrides, Anthropic server tools (so **Claude Code's WebSearch does not work**) and `count_tokens` would need direct API calls with the subscription token, which this project avoids.
 - **Messages clients on GPT/Grok/Gemini:** `cache_control` has no equivalent and is dropped; Anthropic server tools are dropped on agent turns; thinking from another provider is not replayed.
+- **Switching models mid-conversation** (Messages clients on GPT/Grok/Gemini): the earlier model's hidden reasoning cannot transfer, so it is left out and the response carries `x-submock-reasoning-dropped: <n>` (also logged); the visible history continues as is. Expired reasoning is handled the same way. A corrupted capsule or one issued to another client key is a `409 invalid_reasoning_state`. Responses clients on Claude keep claudemock's stricter rule (a switch is a 409), because Claude requires the signed thinking before a pending tool call.
 - **Gemini** is text-only and its agy output parsing is unverified against the real binary.
 - Conversations started on the old claudemock or GPTMock proxies cannot continue their reasoning state here; start new ones.
 
