@@ -4,7 +4,7 @@ import type { Config } from "../../config.js";
 import { readSse, startTestServer } from "../../testing/fake.js";
 import { ProxyError, type JsonObject } from "../../types.js";
 import { toChatRequest } from "./chat.js";
-import { create, sanitizeError } from "./index.js";
+import { create, sanitizeError, toResponsesRequest } from "./index.js";
 import { readAuthFile } from "./oauth.js";
 import { fakeApiServer, fakeAuthServer, seedTokens, tempHome, withEnv } from "./testkit.js";
 
@@ -213,4 +213,23 @@ test("end to end through the proxy: /v1/responses stream and non-stream, refusal
   } finally {
     await server.close();
   }
+});
+
+test("Responses body is shaped like LiteLLM's XAIResponsesAPIConfig", () => {
+  const out = toResponsesRequest({
+    model: "alias", metadata: { user_id: "u" }, include: [],
+    tools: [
+      { type: "web_search", search_context_size: "high", allowed_domains: ["x.ai"] },
+      { type: "code_interpreter", container: { type: "auto" } },
+      { type: "function", name: "f", parameters: {} },
+    ],
+  }, "grok-4.7");
+  assert.equal(out.model, "grok-4.7");
+  assert.equal(out.stream, true);
+  assert.equal(out.store, false);
+  assert.ok(!("metadata" in out));
+  assert.ok(!("include" in out));
+  assert.deepEqual(out.tools[0], { type: "web_search", filters: { allowed_domains: ["x.ai"] } });
+  assert.deepEqual(out.tools[1], { type: "code_interpreter" });
+  assert.equal(out.tools[2].name, "f");
 });

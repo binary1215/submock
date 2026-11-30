@@ -2,9 +2,11 @@
  * Grok provider: SuperGrok / X Premium+ subscription through xAI OAuth (same approach as LiteLLM
  * v1.103.1 `use_xai_oauth`): a plain OAuth bearer token against api.x.ai, no client impersonation.
  *
- * UNVERIFIED: whether `POST https://api.x.ai/v1/responses` accepts subscription OAuth tokens.
- * LiteLLM's verified path used chat completions on api.x.ai. If Responses is refused, set
- * GROK_WIRE=chat to use /v1/chat/completions with translation (see chat.ts) without code changes.
+ * Wire: LiteLLM v1.103.1 sends the OAuth bearer token to BOTH `{api_base}/responses`
+ * (XAIResponsesAPIConfig) and `{api_base}/chat/completions` (XAIChatConfig), api_base
+ * https://api.x.ai/v1, with no extra client headers. `responses` (default) mirrors the former,
+ * including its request shaping (see toResponsesRequest). Not yet exercised against xAI from this
+ * proxy; GROK_WIRE=chat switches to /chat/completions with translation (chat.ts) if needed.
  *
  * Environment (read when the provider is created):
  *   GROK_HOME          token directory (default `${DATA_DIR}/grok`), holds auth.json (0600)
@@ -101,10 +103,33 @@ async function* guardBlocks(events: AsyncIterable<JsonObject>): AsyncGenerator<J
   }
 }
 
+/**
+ * Shape a Responses body for xAI the way LiteLLM's XAIResponsesAPIConfig does: drop `metadata`
+ * (unsupported), strip `search_context_size` from web_search tools and lift flat domain filters
+ * into `filters`, and drop `container` from code_interpreter tools.
+ */
 export function toResponsesRequest(body: JsonObject, model: string): JsonObject {
   const out: JsonObject = { ...body, model, stream: true, store: false };
+  delete out.metadata;
   // `include` (e.g. reasoning.encrypted_content) is forwarded only as the client sent it.
   if (Array.isArray(out.include) && !out.include.length) delete out.include;
+  if (Array.isArray(out.tools)) {
+    out.tools = out.tools.map((tool: JsonObject) => {
+      if (tool?.type === "web_search" || tool?.type === "web_search_preview") {
+        const { search_context_size: _size, allowed_domains, excluded_domains, user_location: _loc, ...rest } = tool;
+        const shaped: JsonObject = { ...rest, type: "web_search" };
+        if ((allowed_domains || excluded_domains) && !shaped.filters) {
+          shaped.filters = { ...(allowed_domains ? { allowed_domains } : {}), ...(excluded_domains ? { excluded_domains } : {}) };
+        }
+        return shaped;
+      }
+      if (tool?.type === "code_interpreter") {
+        const { container: _container, ...rest } = tool;
+        return rest;
+      }
+      return tool;
+    });
+  }
   return out;
 }
 
