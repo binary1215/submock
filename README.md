@@ -1,5 +1,7 @@
 # submock
 
+**English** | [한국어](README.ko.md)
+
 **One self-hosted proxy that lets any Anthropic-Messages or OpenAI-Responses client use your personal Claude, ChatGPT, Grok and Gemini subscriptions.**
 
 ```text
@@ -243,4 +245,6 @@ Use dedicated accounts where losing access matters, keep request rates human-sca
 
 ## Credits
 
-Built from [binary1215/claudemock](https://github.com/binary1215/claudemock) (fork of [MehdiMohseni82/claude-code-proxy](https://github.com/MehdiMohseni82/claude-code-proxy)) and [binary1215/GPTMock](https://github.com/binary1215/GPTMock) (fork of [rapidrabbit76/GPTMock](https://github.com/rapidrabbit76/GPTMock), originally [RayBytes/chatmock](https://github.com/RayBytes/chatmock)), both MIT licensed. Their history is preserved under `providers/`. Third-party CLIs (Claude Code, Claude Agent SDK, Antigravity CLI) are downloaded from their vendors at runtime and are governed by their own terms.
+Built from [binary1215/claudemock](https://github.com/binary1215/claudemock) (fork of [MehdiMohseni82/claude-code-proxy](https://github.com/MehdiMohseni82/claude-code-proxy)) and [binary1215/GPTMock](https://github.com/binary1215/GPTMock) (fork of [rapidrabbit76/GPTMock](https://github.com/rapidrabbit76/GPTMock), originally [RayBytes/chatmock](https://github.com/RayBytes/chatmock)), both MIT licensed. Their history is preserved under `providers/`. The Codex `apply_patch` grammar is reproduced under Apache-2.0 ([notice](licenses/CODEX-NOTICE.md)).
+
+This project is released under the [MIT License](LICENSE). Third-party CLIs (Claude Code, Claude Agent SDK, Antigravity CLI) are downloaded from their vendors at runtime and are governed by their own terms.

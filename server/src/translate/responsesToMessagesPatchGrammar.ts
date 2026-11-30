@@ -1,6 +1,6 @@
 /** Pinned Codex apply_patch wire grammar, not an arbitrary Lark interpreter.
  * Source: openai/codex a956835d020762cb2b570053af06f643a11c0ecc,
- * codex-rs/core/assets/tools/apply_patch.lark (Apache-2.0; see licenses/).
+ * codex-rs/core/assets/tools/apply_patch.lark (Apache-2.0; see licenses/CODEX-NOTICE.md at the repository root).
  * Validation is after generation, before delivering any custom input or done
  * event. It neither applies patches nor guarantees constrained decoding.
  */

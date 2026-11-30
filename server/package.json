@@ -2,6 +2,7 @@
   "name": "submock-server",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "description": "One proxy serving Anthropic Messages and OpenAI Responses over personal Claude, ChatGPT and Grok subscriptions",
   "engines": { "node": ">=22" },

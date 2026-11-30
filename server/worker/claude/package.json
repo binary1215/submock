@@ -2,6 +2,7 @@
   "name": "submock-claude-worker",
   "version": "1.0.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "description": "Pinned genuine Claude Agent SDK inference worker with native history import",
   "engines": { "node": ">=22" },
