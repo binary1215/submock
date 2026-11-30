@@ -57,6 +57,8 @@ services:
     init: true
     pids_limit: 512
     restart: unless-stopped
+    # Must exceed SHUTDOWN_DRAIN_SECONDS (default 120) or Docker kills running turns after 10 s.
+    stop_grace_period: 150s
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
       interval: 30s

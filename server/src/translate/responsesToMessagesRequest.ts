@@ -451,7 +451,16 @@ function prepareRequest(input: unknown, options: RequestTranslationOptions, comp
       }
     }
   }
-  for (const value of items.slice(latestCompaction + 1)) {
+  // Claude needs signed thinking only in the assistant turn being continued (after the last user
+  // message, e.g. thinking before a pending tool call). Thinking from earlier turns may be left out,
+  // so a model switch or an expired capsule there is not fatal: drop it and report it.
+  let lastUserIndex = -1;
+  for (let i = latestCompaction + 1; i < items.length; i++) {
+    const candidate = items[i];
+    if (candidate && typeof candidate === "object" && (candidate.type ?? (Object.hasOwn(candidate, "role") ? "message" : undefined)) === "message" && candidate.role === "user") lastUserIndex = i;
+  }
+  for (let index = latestCompaction + 1; index < items.length; index++) {
+    const value = items[index];
     const item = object(value);
     const type = item.type ?? (own(item, "role") ? "message" : undefined);
     if (type === "message") {
@@ -484,6 +493,11 @@ function prepareRequest(input: unknown, options: RequestTranslationOptions, comp
           if (summary.type !== "summary_text") fail();
           string(summary.text);
         }
+      }
+      const status = options.codec.status?.(sealed, stateContext);
+      if ((status === "other_scope" || status === "expired") && index < lastUserIndex) {
+        options.report?.(status);
+        continue;
       }
       let opened: JsonObject;
       let restoredId: string;

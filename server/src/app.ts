@@ -5,7 +5,11 @@ import "./translate/all.js";
 import { Readiness } from "./readiness.js";
 import { ProxyError, type JsonObject, type Protocol } from "./types.js";
 
-const MAX_BODY = 32 * 1024 * 1024;
+/** Client request body ceiling; long sessions with screenshots grow large. Override: MAX_REQUEST_BYTES. */
+const MAX_BODY = (() => {
+  const v = Number(process.env.MAX_REQUEST_BYTES ?? 64 * 1024 * 1024);
+  return Number.isSafeInteger(v) && v >= 1024 * 1024 ? v : 64 * 1024 * 1024;
+})();
 
 async function readJson(req: IncomingMessage): Promise<JsonObject> {
   const type = String(req.headers["content-type"] ?? "").split(";")[0].trim().toLowerCase();
@@ -28,10 +32,26 @@ export interface AppDeps extends FrontDeps {
   keys: KeyRing;
 }
 
+/** In-flight request tracking for graceful shutdown. */
+export interface Lifecycle {
+  inflight: number;
+  draining: boolean;
+}
+
 /** HTTP surface: /v1/messages, /v1/responses(/compact), /v1/images/generations, /v1/models, /health. */
-export function createApp(input: AppDeps): Server {
+export function createApp(input: AppDeps, lifecycle: Lifecycle = { inflight: 0, draining: false }): Server {
   const deps: AppDeps = { ...input, readiness: input.readiness ?? new Readiness() };
   return createServer((req, res) => {
+    if (lifecycle.draining && (req.url ?? "/").split("?")[0] !== "/health") {
+      // Shutting down: finish what is running, refuse new turns so clients retry elsewhere/later.
+      sendJson(res, 503, { error: { type: "server_error", code: "shutting_down", message: "The proxy is restarting; retry shortly." } }, { connection: "close", "retry-after": "5" });
+      return;
+    }
+    lifecycle.inflight++;
+    let done = false;
+    const finish = () => { if (!done) { done = true; lifecycle.inflight--; } };
+    res.once("finish", finish);
+    res.once("close", finish);
     void handle(req, res, deps).catch(() => {
       if (!res.headersSent) sendJson(res, 500, { error: { type: "server_error", code: "internal_error", message: "Internal error." } });
       else res.destroy();

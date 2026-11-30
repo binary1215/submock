@@ -60,6 +60,8 @@ export interface AuthStatus {
   state: "ready" | "login_required" | "expired" | "blocked" | "disabled" | "error";
   expiresAt?: string;
   detail?: string;
+  /** Operational counters (e.g. live sessions, history imports, capacity waits). No content. */
+  stats?: Record<string, number>;
 }
 
 export interface Provider {

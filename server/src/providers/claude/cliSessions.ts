@@ -15,6 +15,8 @@ export interface CliSessionOptions {
   runtimeDir: string;
   sessionTtlSeconds: number;
   maxSessions: number;
+  /** How long a new conversation waits for a free worker before 503 (default 30 s). */
+  capacityWaitMs?: number;
   timeoutMs: number;
   autoCompactWindow?: number;
   cliExecutable?: string;
@@ -333,6 +335,32 @@ export class Session {
 
 /** Live CLI worker sessions keyed by caller history, owned by one Claude provider instance. */
 export class CliSessions {
+  /** Counters for /v1/status: how often conversations were rebuilt or had to wait. */
+  readonly stats = { imports: 0, evictions: 0, capacityWaits: 0, capacityRejections: 0 };
+
+  /**
+   * Ensure a free worker slot: evict the least recently used idle worker, or wait (bounded) for one
+   * to finish instead of failing at once. An evicted conversation is not lost; its next turn imports
+   * the caller's full history.
+   */
+  private async makeRoom(signal?: AbortSignal): Promise<void> {
+    const deadline = Date.now() + (this.options.capacityWaitMs ?? 30_000);
+    let waited = false;
+    for (;;) {
+      if (this.sessions.size < this.options.maxSessions) return;
+      const idle = [...this.sessions.values()].filter(value => !value.closed && !value.busy && !value.upstream.active)
+        .sort((a, b) => a.lastUsed - b.lastUsed)[0];
+      if (idle) { idle.close(); this.stats.evictions++; return; }
+      if (signal?.aborted) throw new CliBackendError("request_cancelled", "Request cancelled.", 499);
+      if (Date.now() >= deadline) {
+        this.stats.capacityRejections++;
+        throw new CliBackendError("cli_capacity", "All CLI sessions stayed busy for the capacity wait; retry shortly.", 503);
+      }
+      if (!waited) { waited = true; this.stats.capacityWaits++; }
+      await new Promise(resolve => setTimeout(resolve, 200));
+    }
+  }
+
   readonly upstream: CliUpstream;
   constructor(readonly options: CliSessionOptions) {
     this.upstream = new CliUpstream({ baseUrl: options.baseUrl, timeoutMs: options.timeoutMs, resolveCredential: options.resolveCredential });
@@ -370,12 +398,7 @@ export class CliSessions {
     const pivot = completedThrough || (pending.size ? Math.min(...pending.values()) : messages.length);
     const history = messages.slice(0, pivot), tail = messages.slice(pivot);
     if (!history.length) throw new CliBackendError("invalid_cli_tool_history", "Include the conversation before the outstanding tool call.");
-    if (this.sessions.size >= this.options.maxSessions) {
-      const idle = [...this.sessions.values()].filter(value => !value.closed && !value.busy && !value.upstream.active)
-        .sort((a, b) => a.lastUsed - b.lastUsed)[0];
-      if (idle) idle.close();
-      else throw new CliBackendError("cli_capacity", "All CLI sessions currently have active requests.", 503);
-    }
+    await this.makeRoom(signal);
     const scope = cliHash([principal, upstreamStateScope(this.options.baseUrl, credential), body.model, system.blocks, tools]);
     const session = new Session(scope, body.model, { ...body, system: system.blocks, tools: body.tool_choice?.type === "none" ? [] : tools }, this, history, "", [], true);
     this.sessions.set(session.id, session);
@@ -435,18 +458,13 @@ export class CliSessions {
     }
     if (!session) {
       imported = history.length > 0 || newSystem;
+      if (imported) this.stats.imports++;
       if (!imported) {
       validateNextInput(next, new Set());
       }
-      if (this.sessions.size >= this.options.maxSessions) {
-        // Pending tools execute in the caller, not in this worker. Once its
-        // response is committed, the idle worker is only a history cache;
-        // the caller's complete history can import its eventual tool results.
-        const idle = [...this.sessions.values()].filter(value => !value.closed && !value.busy && !value.upstream.active)
-          .sort((a, b) => a.lastUsed - b.lastUsed)[0];
-        if (idle) idle.close();
-        else throw new CliBackendError("cli_capacity", "All CLI sessions currently have active requests.", 503);
-      }
+      // Pending tools execute in the caller, not in this worker. Once its response is committed, the
+      // idle worker is only a history cache; the caller's complete history can import it again.
+      await this.makeRoom(signal);
       const retired: { session: Session; historyHash: string; pending: string[] }[] = [];
       if (imported) for (const old of this.sessions.values()) {
         if (old.closed || old.busy || !old.pending.size || old.origin !== origin || !old.historyHash || old.historyLength >= messages.length) continue;

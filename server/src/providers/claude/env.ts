@@ -17,6 +17,7 @@ export interface ClaudeEnv {
   runtimeDir: string;
   sessionTtlSeconds: number;
   maxSessions: number;
+  capacityWaitMs?: number;
   autoCompactWindow?: number;
   cliExecutable?: string;
 }
@@ -57,6 +58,7 @@ export function loadClaudeEnv(): ClaudeEnv {
     runtimeDir: resolve(process.env.CLAUDE_CLI_RUNTIME_DIR || join(tmpdir(), "claude-proxy-cli")),
     sessionTtlSeconds: int("CLAUDE_CLI_SESSION_TTL_SECONDS", 3600, 60, 7 * 24 * 3600),
     maxSessions: int("CLAUDE_CLI_MAX_SESSIONS", 8, 1, 256),
+    capacityWaitMs: int("CLAUDE_CLI_CAPACITY_WAIT_MS", 30_000, 0, 600_000),
     ...(window ? { autoCompactWindow: window } : {}),
     ...(process.env.CLAUDE_CLI_EXECUTABLE ? { cliExecutable: resolve(process.env.CLAUDE_CLI_EXECUTABLE) } : {}),
   };

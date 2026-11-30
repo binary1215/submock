@@ -4,7 +4,11 @@ import type { JsonObject } from "./types.js";
 export const encodeEvent = (event: JsonObject): string =>
   `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`;
 
-const MAX_EVENT_BYTES = 4 * 1024 * 1024;
+/** One upstream SSE event (e.g. a response.completed carrying a base64 image). Override: SSE_MAX_EVENT_BYTES. */
+const MAX_EVENT_BYTES = (() => {
+  const v = Number(process.env.SSE_MAX_EVENT_BYTES ?? 32 * 1024 * 1024);
+  return Number.isSafeInteger(v) && v >= 1024 * 1024 ? v : 32 * 1024 * 1024;
+})();
 
 /**
  * Incremental SSE decoder for upstream byte streams. Handles CRLF/CR/LF, multi-line data,

@@ -68,6 +68,9 @@ export function reasoningCodec(state: StateSealer): ReasoningCodec {
       if (itemId !== undefined && itemId !== opened!.itemId) invalid();
       return { itemId: opened!.itemId, block: opened!.block };
     },
+    status(value, context) {
+      return state.inspect(THINKING_KIND, value, aadOf(context)).status;
+    },
   };
 }
 
@@ -141,7 +144,8 @@ export function stateContextOf(ctx: TranslateContext): StateContext {
 export function translationOptions(ctx: TranslateContext, options: ResponsesToMessagesOptions): RequestTranslationOptions {
   return { codec: reasoningCodec(ctx.state), compactionCodec: compactionCodec(ctx.state), context: stateContextOf(ctx),
     defaultMaxTokens: options.defaultMaxTokens, defaultThinkingBudget: options.defaultThinkingBudget,
-    applyPatchMode: options.applyPatchMode, developerMessageMode: options.developerMessageMode };
+    applyPatchMode: options.applyPatchMode, developerMessageMode: options.developerMessageMode,
+    report: reason => ctx.report?.("reasoning_dropped", reason) };
 }
 
 /** Adapter errors carry safe fixed messages; map them to ProxyError keeping status and code. */

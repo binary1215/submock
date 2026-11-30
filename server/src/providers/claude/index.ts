@@ -46,7 +46,11 @@ export function claudeProvider(deps: ClaudeDeps): Provider {
   return {
     id: "claude",
     protocol: "messages",
-    async status() { return credentialStatus(env); },
+    async status() {
+      const status = await credentialStatus(env);
+      const stats = (sessions as { stats?: Record<string, number>; size?: () => number }).stats;
+      return stats ? { ...status, stats: { ...stats } } : status;
+    },
 
     async open(body: JsonObject, ctx: CallContext): Promise<ProviderCall> {
       const credential = await resolve(ctx.signal);
@@ -97,7 +101,7 @@ export function create(config: Config): Provider {
   const env = loadClaudeEnv();
   const sessions = new CliSessions({
     baseUrl: env.baseUrl, workerPath: env.workerPath, runtimeDir: env.runtimeDir,
-    sessionTtlSeconds: env.sessionTtlSeconds, maxSessions: env.maxSessions, timeoutMs: config.timeoutMs,
+    sessionTtlSeconds: env.sessionTtlSeconds, maxSessions: env.maxSessions, capacityWaitMs: env.capacityWaitMs, timeoutMs: config.timeoutMs,
     ...(env.autoCompactWindow ? { autoCompactWindow: env.autoCompactWindow } : {}),
     ...(env.cliExecutable ? { cliExecutable: env.cliExecutable } : {}),
     resolveCredential: signal => resolveCredential(env, signal),

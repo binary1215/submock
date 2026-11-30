@@ -15,13 +15,14 @@ export function loadConfig() {
     port: int("PORT", 8080, 1, 65535),
     apiKeys: (process.env.PROXY_API_KEYS ?? "").split(","),
     stateKey: process.env.STATE_KEY ?? "",
-    stateTtlSeconds: int("STATE_TTL_SECONDS", 7 * 24 * 3600, 60, 30 * 24 * 3600),
+    stateTtlSeconds: int("STATE_TTL_SECONDS", 90 * 24 * 3600, 60, 365 * 24 * 3600),
     timeoutMs: int("UPSTREAM_TIMEOUT_MS", 600_000, 1_000, 3_600_000),
     registryPath: resolve(process.env.REGISTRY_PATH ?? "../registry/models.toml"),
     /** Providers to switch off entirely (default: none). A provider without a login is refused per request anyway. */
     disableProviders: (process.env.DISABLE_PROVIDERS ?? "").split(",").map(s => s.trim()).filter(Boolean),
     dataDir,
     breakerFile: join(dataDir, "blocked-providers.json"),
+    drainSeconds: int("SHUTDOWN_DRAIN_SECONDS", 120, 0, 3600),
   };
 }
 

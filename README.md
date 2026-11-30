@@ -18,12 +18,12 @@ LiteLLM / curl ────────────────┘              
 - **Fails closed.** A provider without a subscription login is refused locally. An account-block signal (`TOS_VIOLATION`, "organization has been disabled", …) pauses that provider permanently instead of retrying.
 - **Quiet logs.** One JSON line per request: ids, status, timing, token counts. Never prompts, outputs, tokens or upstream error bodies.
 
-> **Status (2026-11-30).** 235 unit/integration tests and a container smoke test pass in CI against fake upstreams. **No provider has been exercised with a real subscription through this proxy yet**; see [Verification](#verification).
+> **Status (2026-11-30).** 244 unit/integration tests and a container smoke test pass in CI against fake upstreams. **No provider has been exercised with a real subscription through this proxy yet**; see [Verification](#verification).
 
 ---
 
 ## Contents
-[Quick start](#quick-start) · [Logins](#provider-logins) · [Clients](#connecting-clients) · [Model names](#model-names) · [Endpoints](#endpoints) · [Configuration](#configuration) · [Support matrix](#support-matrix) · [Limits](#known-limits) · [Security](#security-model) · [Architecture](#architecture) · [Development](#development) · [Policy](#terms-and-account-risk)
+[Quick start](#quick-start) · [Logins](#provider-logins) · [Clients](#connecting-clients) · [Model names](#model-names) · [Endpoints](#endpoints) · [Configuration](#configuration) · [Support matrix](#support-matrix) · [Limits](#known-limits) · [Conversations](#keeping-conversations-intact) · [Security](#security-model) · [Architecture](#architecture) · [Development](#development) · [Policy](#terms-and-account-risk)
 
 ## Quick start
 
@@ -147,21 +147,24 @@ All settings are environment variables (see [`compose.yaml`](compose.yaml) and [
 |---|---|---|
 | `PROXY_API_KEYS` | — (required) | Accepted client keys, comma separated |
 | `STATE_KEY` | — (required) | Base64 32-byte key for reasoning-state capsules. Rotating it ends in-flight conversations' reasoning replay |
-| `STATE_TTL_SECONDS` | `604800` | Capsule lifetime |
-| `UPSTREAM_TIMEOUT_MS` | `600000` | Per-turn timeout |
+| `STATE_TTL_SECONDS` | `7776000` (90 days, max 365) | Capsule lifetime; long-running conversations need it long |
+| `UPSTREAM_TIMEOUT_MS` | `600000` | Per-turn timeout (also for image generation and compaction) |
+| `SHUTDOWN_DRAIN_SECONDS` | `120` | On stop, finish running turns for up to this long; keep compose `stop_grace_period` above it |
+| `MAX_REQUEST_BYTES` | `67108864` (64 MiB) | Client request body ceiling (long sessions with screenshots grow) |
+| `SSE_MAX_EVENT_BYTES` | `33554432` (32 MiB) | Largest single upstream event (e.g. a base64 image) |
 | `DISABLE_PROVIDERS` | — | Providers to switch off entirely, e.g. `gemini` |
 | `HOST` / `PORT` | `0.0.0.0` / `8080` (image) | Listen address inside the container; publish with `LAN_BIND_IP`/`ROUTER_PORT` |
 | `DATA_DIR`, `TOOLS_DIR`, `REGISTRY_PATH` | `/data`, `/tools`, bundled | Paths (rarely changed) |
 | `CLAUDE_CODE_VERSION` | `2.1.322` | Claude Code CLI version installed into `/tools` |
 | `AGY_URL` + `AGY_SHA512` | latest | Pin the agy release (values from its manifest); `SKIP_AGY=true` skips it |
 
-**Claude** — `CLAUDE_AUTH_SOURCE` (`configured` | `claude_cli`), `CLAUDE_CODE_OAUTH_TOKEN` / `ANTHROPIC_API_KEY`, `CLAUDE_AUTH_AUTO_REFRESH`, `CLAUDE_CLI_MAX_SESSIONS` (8), `CLAUDE_CLI_SESSION_TTL_SECONDS` (3600), `CLAUDE_CLI_AUTO_COMPACT_WINDOW`. Responses clients on Claude: `RESPONSES_APPLY_PATCH_MODE` (`reject` | `validated`), `RESPONSES_DEVELOPER_MESSAGE_MODE` (`reject` | `hoist`), `RESPONSES_MAX_OUTPUT_TOKENS` (8192), `RESPONSES_THINKING_BUDGET_TOKENS` (1024).
+**Claude** — `CLAUDE_AUTH_SOURCE` (`configured` | `claude_cli`), `CLAUDE_CODE_OAUTH_TOKEN` / `ANTHROPIC_API_KEY`, `CLAUDE_AUTH_AUTO_REFRESH`, `CLAUDE_CLI_MAX_SESSIONS` (8), `CLAUDE_CLI_CAPACITY_WAIT_MS` (30000, wait for a free worker before 503), `CLAUDE_CLI_SESSION_TTL_SECONDS` (3600), `CLAUDE_CLI_AUTO_COMPACT_WINDOW`. Responses clients on Claude: `RESPONSES_APPLY_PATCH_MODE` (`reject` | `validated`), `RESPONSES_DEVELOPER_MESSAGE_MODE` (`reject` | `hoist`), `RESPONSES_MAX_OUTPUT_TOKENS` (8192), `RESPONSES_THINKING_BUDGET_TOKENS` (1024).
 
 **ChatGPT** — `CHATGPT_REASONING_EFFORT` (`medium`), `CHATGPT_REASONING_SUMMARY` (`auto`), `CHATGPT_OUTPUT_TOKEN_POLICY` (`omit` drops unenforceable `max_output_tokens`; `reject` returns 400).
 
 **Grok** — `GROK_WIRE` (`responses`, as LiteLLM's xAI config; `chat` uses `/chat/completions`), `GROK_API_BASE` (`https://api.x.ai/v1`), `XAI_API_KEY` (use an API key instead of OAuth).
 
-**Gemini** — `GEMINI_MANAGE_SETTINGS` (`true` in compose: write agy's deny-all tool policy), `GEMINI_MAX_CONCURRENT` (1), `GEMINI_MIN_INTERVAL_MS` (3000), `GEMINI_COOLDOWN_SECONDS` (1800 after any 429), `GEMINI_MAX_SESSIONS` (2), `GEMINI_SESSION_TTL_SECONDS` (1800).
+**Gemini** — `GEMINI_MANAGE_SETTINGS` (`true` in compose: write agy's deny-all tool policy), `GEMINI_MAX_CONCURRENT` (1), `GEMINI_MIN_INTERVAL_MS` (3000), `GEMINI_COOLDOWN_SECONDS` (1800 after any 429), `GEMINI_MAX_SESSIONS` (6; idle sessions send no requests), `GEMINI_SESSION_TTL_SECONDS` (1800).
 
 ## Support matrix
 
@@ -183,7 +186,7 @@ All settings are environment variables (see [`compose.yaml`](compose.yaml) and [
 - **Not implemented by design:** Chat Completions, Ollama API, embeddings, `store:true` / `previous_response_id` / background Responses, admin UI and per-key quotas (use LiteLLM for keys, budgets and logs).
 - **Claude** runs only through the official CLI. Forcing a specific tool, sampling/stop overrides, Anthropic server tools (so **Claude Code's WebSearch does not work**) and `count_tokens` would need direct API calls with the subscription token, which this project avoids.
 - **Messages clients on GPT/Grok/Gemini:** `cache_control` has no equivalent and is dropped; Anthropic server tools are dropped on agent turns; thinking from another provider is not replayed.
-- **Switching models mid-conversation** (Messages clients on GPT/Grok/Gemini): the earlier model's hidden reasoning cannot transfer, so it is left out and the response carries `x-submock-reasoning-dropped: <n>` (also logged); the visible history continues as is. Expired reasoning is handled the same way. A corrupted capsule or one issued to another client key is a `409 invalid_reasoning_state`. Responses clients on Claude keep claudemock's stricter rule (a switch is a 409), because Claude requires the signed thinking before a pending tool call.
+- **Switching models mid-conversation** (Messages clients on GPT/Grok/Gemini): the earlier model's hidden reasoning cannot transfer, so it is left out and the response carries `x-submock-reasoning-dropped: <n>` (also logged); the visible history continues as is. Expired reasoning is handled the same way. A corrupted capsule or one issued to another client key is a `409 invalid_reasoning_state`. Responses clients on Claude get the same treatment for earlier turns; only the signed thinking of the turn being continued (before a pending tool call) is required, so losing that one is a `409`.
 - **Gemini** is text-only and its agy output parsing is unverified against the real binary.
 - Conversations started on the old claudemock or GPTMock proxies cannot continue their reasoning state here; start new ones.
 
@@ -191,9 +194,26 @@ All settings are environment variables (see [`compose.yaml`](compose.yaml) and [
 
 | Layer | State |
 |---|---|
-| Unit and integration tests (fake upstreams, no credentials) | 235 pass on Windows and Linux (CI) |
+| Unit and integration tests (fake upstreams, no credentials) | 244 pass on Windows and Linux (CI) |
 | Container: first-start tool install, second start, `/health`, `/v1/status` | passes in CI |
 | Real subscriptions through this proxy | **not yet**. Open points: ChatGPT 429 body shape; xAI accepting OAuth on `/responses`, refresh-token rotation, device login; Claude Code ⇄ GPT translation with real tool loops; every item in [spike/agy/SPIKE.md](spike/agy/SPIKE.md) |
+
+## Keeping conversations intact
+
+The proxy stores no conversations: clients resend their full history every turn, so a restart or an evicted worker never loses the visible conversation. What can be lost is hidden state, and the defaults are set to avoid it:
+
+| Risk | Behaviour |
+|---|---|
+| Long-running conversation | Reasoning capsules live 90 days (`STATE_TTL_SECONDS`, up to 365). An expired or other-model capsule in an *earlier* turn is left out and reported (`x-submock-reasoning-dropped`); only state the current turn depends on (Claude's signed thinking before a pending tool call) or a corrupted/foreign-key capsule fails with `409`. |
+| Many conversations | Claude keeps up to `CLAUDE_CLI_MAX_SESSIONS` live workers. A new conversation recycles the least recently used idle worker (its next turn re-imports the client's history) or waits up to `CLAUDE_CLI_CAPACITY_WAIT_MS` instead of failing at once. Gemini keeps more idle sessions (6) at the same request rate. ChatGPT and Grok hold no session state. |
+| Restart / redeploy | `docker compose stop` drains: new turns get `503 shutting_down` (clients retry), running turns finish within `SHUTDOWN_DRAIN_SECONDS`. |
+| Large turns | Request bodies up to 64 MiB and upstream events up to 32 MiB (base64 images) by default. |
+
+Operations:
+
+- **Back up `STATE_KEY`** with your `.env`. Losing or rotating it ends reasoning continuity for every ongoing conversation.
+- Back up the volumes `router-data` (ChatGPT/Grok logins, breaker state), `claude-config`, `gemini-config` (agy settings and stored conversations). `tools` can be recreated.
+- `GET /v1/status` shows per-provider counters, e.g. Claude `imports` (conversations rebuilt from history), `evictions`, `capacityWaits`, `capacityRejections`. Rising rejections mean `CLAUDE_CLI_MAX_SESSIONS` is too low for your load (each worker costs memory).
 
 ## Security model
 

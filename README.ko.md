@@ -18,12 +18,12 @@ LiteLLM / curl ────────────────┘              
 - **안전하게 실패.** 구독 로그인이 없는 provider는 로컬에서 거부합니다. 계정 정지 신호(`TOS_VIOLATION`, "organization has been disabled" 등)가 오면 재시도하지 않고 그 provider를 영구 중단합니다.
 - **조용한 로그.** 요청마다 JSON 한 줄(ID, 상태, 시간, 토큰 수)만 남깁니다. 프롬프트, 응답, 토큰, upstream 오류 본문은 남기지 않습니다.
 
-> **상태 (2026-11-30).** 가짜 upstream을 상대로 한 테스트 235건과 컨테이너 smoke 테스트가 CI에서 통과합니다. **실제 구독으로 이 프록시를 거쳐 호출해 본 provider는 아직 없습니다.** [검증 현황](#검증-현황)을 보세요.
+> **상태 (2026-11-30).** 가짜 upstream을 상대로 한 테스트 244건과 컨테이너 smoke 테스트가 CI에서 통과합니다. **실제 구독으로 이 프록시를 거쳐 호출해 본 provider는 아직 없습니다.** [검증 현황](#검증-현황)을 보세요.
 
 ---
 
 ## 목차
-[빠른 시작](#빠른-시작) · [로그인](#provider-로그인) · [클라이언트 연결](#클라이언트-연결) · [모델 이름](#모델-이름) · [엔드포인트](#엔드포인트) · [설정](#설정) · [지원표](#지원표) · [제약](#알려진-제약) · [보안](#보안-설계) · [구조](#구조) · [개발](#개발) · [약관](#약관과-계정-위험)
+[빠른 시작](#빠른-시작) · [로그인](#provider-로그인) · [클라이언트 연결](#클라이언트-연결) · [모델 이름](#모델-이름) · [엔드포인트](#엔드포인트) · [설정](#설정) · [지원표](#지원표) · [제약](#알려진-제약) · [대화 보존](#대화-보존) · [보안](#보안-설계) · [구조](#구조) · [개발](#개발) · [약관](#약관과-계정-위험)
 
 ## 빠른 시작
 
@@ -147,21 +147,24 @@ LiteLLM 환경변수 `SUBMOCK_API_KEY`에는 `PROXY_API_KEYS` 중 하나를 넣�
 |---|---|---|
 | `PROXY_API_KEYS` | — (필수) | 허용할 클라이언트 키, 쉼표 구분 |
 | `STATE_KEY` | — (필수) | reasoning 캡슐용 base64 32바이트 키. 바꾸면 진행 중인 대화의 reasoning 복원이 끊깁니다 |
-| `STATE_TTL_SECONDS` | `604800` | 캡슐 유효 기간 |
-| `UPSTREAM_TIMEOUT_MS` | `600000` | 턴당 타임아웃 |
+| `STATE_TTL_SECONDS` | `7776000` (90일, 최대 365일) | 캡슐 유효 기간. 오래 이어 가는 대화를 위해 길게 둡니다 |
+| `UPSTREAM_TIMEOUT_MS` | `600000` | 턴당 타임아웃 (이미지 생성·compaction 포함) |
+| `SHUTDOWN_DRAIN_SECONDS` | `120` | 종료 시 진행 중인 턴을 마칠 때까지 기다리는 최대 시간. compose의 `stop_grace_period`는 이보다 길어야 합니다 |
+| `MAX_REQUEST_BYTES` | `67108864` (64MiB) | 요청 본문 상한 (스크린샷이 쌓인 긴 세션 대비) |
+| `SSE_MAX_EVENT_BYTES` | `33554432` (32MiB) | upstream 이벤트 하나의 상한 (예: base64 이미지) |
 | `DISABLE_PROVIDERS` | — | 완전히 끌 provider (예: `gemini`) |
 | `HOST` / `PORT` | `0.0.0.0` / `8080` (이미지) | 컨테이너 내부 주소. 외부 공개는 `LAN_BIND_IP`/`ROUTER_PORT` |
 | `DATA_DIR`, `TOOLS_DIR`, `REGISTRY_PATH` | `/data`, `/tools`, 내장 | 경로 (거의 바꿀 일 없음) |
 | `CLAUDE_CODE_VERSION` | `2.1.322` | `/tools`에 설치할 Claude Code CLI 버전 |
 | `AGY_URL` + `AGY_SHA512` | 최신 | agy 버전 고정 (manifest 값). `SKIP_AGY=true`면 설치 안 함 |
 
-**Claude** — `CLAUDE_AUTH_SOURCE`(`configured` | `claude_cli`), `CLAUDE_CODE_OAUTH_TOKEN` / `ANTHROPIC_API_KEY`, `CLAUDE_AUTH_AUTO_REFRESH`, `CLAUDE_CLI_MAX_SESSIONS`(8), `CLAUDE_CLI_SESSION_TTL_SECONDS`(3600), `CLAUDE_CLI_AUTO_COMPACT_WINDOW`. Responses 클라이언트로 Claude를 쓸 때: `RESPONSES_APPLY_PATCH_MODE`(`reject` | `validated`), `RESPONSES_DEVELOPER_MESSAGE_MODE`(`reject` | `hoist`), `RESPONSES_MAX_OUTPUT_TOKENS`(8192), `RESPONSES_THINKING_BUDGET_TOKENS`(1024).
+**Claude** — `CLAUDE_AUTH_SOURCE`(`configured` | `claude_cli`), `CLAUDE_CODE_OAUTH_TOKEN` / `ANTHROPIC_API_KEY`, `CLAUDE_AUTH_AUTO_REFRESH`, `CLAUDE_CLI_MAX_SESSIONS`(8), `CLAUDE_CLI_CAPACITY_WAIT_MS`(30000, 503 전에 빈 worker를 기다리는 시간), `CLAUDE_CLI_SESSION_TTL_SECONDS`(3600), `CLAUDE_CLI_AUTO_COMPACT_WINDOW`. Responses 클라이언트로 Claude를 쓸 때: `RESPONSES_APPLY_PATCH_MODE`(`reject` | `validated`), `RESPONSES_DEVELOPER_MESSAGE_MODE`(`reject` | `hoist`), `RESPONSES_MAX_OUTPUT_TOKENS`(8192), `RESPONSES_THINKING_BUDGET_TOKENS`(1024).
 
 **ChatGPT** — `CHATGPT_REASONING_EFFORT`(`medium`), `CHATGPT_REASONING_SUMMARY`(`auto`), `CHATGPT_OUTPUT_TOKEN_POLICY`(`omit`: 강제할 수 없는 `max_output_tokens`를 빼고 보냄 / `reject`: 400).
 
 **Grok** — `GROK_WIRE`(`responses`: LiteLLM의 xAI 설정과 동일 / `chat`: `/chat/completions` 사용), `GROK_API_BASE`(`https://api.x.ai/v1`), `XAI_API_KEY`(OAuth 대신 API 키).
 
-**Gemini** — `GEMINI_MANAGE_SETTINGS`(compose 기본 `true`: agy 도구 전면 거부 정책 작성), `GEMINI_MAX_CONCURRENT`(1), `GEMINI_MIN_INTERVAL_MS`(3000), `GEMINI_COOLDOWN_SECONDS`(429 후 1800), `GEMINI_MAX_SESSIONS`(2), `GEMINI_SESSION_TTL_SECONDS`(1800).
+**Gemini** — `GEMINI_MANAGE_SETTINGS`(compose 기본 `true`: agy 도구 전면 거부 정책 작성), `GEMINI_MAX_CONCURRENT`(1), `GEMINI_MIN_INTERVAL_MS`(3000), `GEMINI_COOLDOWN_SECONDS`(429 후 1800), `GEMINI_MAX_SESSIONS`(6, 쉬는 세션은 요청을 보내지 않음), `GEMINI_SESSION_TTL_SECONDS`(1800).
 
 ## 지원표
 
@@ -183,7 +186,7 @@ LiteLLM 환경변수 `SUBMOCK_API_KEY`에는 `PROXY_API_KEYS` 중 하나를 넣�
 - **설계상 구현하지 않음:** Chat Completions, Ollama API, embeddings, `store:true` / `previous_response_id` / background Responses, 관리 화면과 키별 할당량(키·예산·로그는 LiteLLM 사용).
 - **Claude**는 공식 CLI로만 동작합니다. 특정 도구 강제 지정, sampling/stop 변경, Anthropic 서버 도구(그래서 **Claude Code의 WebSearch는 동작하지 않음**), `count_tokens`는 구독 토큰으로 API를 직접 호출해야 해서 이 프로젝트는 하지 않습니다.
 - **Messages 클라이언트로 GPT/Grok/Gemini를 쓸 때:** `cache_control`은 대응 기능이 없어 버리고, Anthropic 서버 도구는 에이전트 턴에서 빼며, 다른 provider의 thinking은 재전송하지 않습니다.
-- **대화 중 모델 전환** (Messages 클라이언트로 GPT/Grok/Gemini): 이전 모델의 숨은 reasoning은 옮길 수 없어 빼고 진행하며, 응답 헤더 `x-submock-reasoning-dropped: <개수>`와 로그로 알립니다. 보이는 대화 이력은 그대로 이어집니다. 만료된 reasoning도 같게 처리합니다. 손상된 캡슐이나 다른 클라이언트 키로 발급된 캡슐은 `409 invalid_reasoning_state`입니다. Responses 클라이언트로 Claude를 쓸 때는 claudemock의 엄격한 규칙(전환 시 409)을 유지합니다. Claude는 대기 중인 tool call 앞에 서명된 thinking을 요구하기 때문입니다.
+- **대화 중 모델 전환** (Messages 클라이언트로 GPT/Grok/Gemini): 이전 모델의 숨은 reasoning은 옮길 수 없어 빼고 진행하며, 응답 헤더 `x-submock-reasoning-dropped: <개수>`와 로그로 알립니다. 보이는 대화 이력은 그대로 이어집니다. 만료된 reasoning도 같게 처리합니다. 손상된 캡슐이나 다른 클라이언트 키로 발급된 캡슐은 `409 invalid_reasoning_state`입니다. Responses 클라이언트로 Claude를 쓸 때도 이전 턴은 같게 처리합니다. 다만 이어 가는 턴(대기 중인 tool call 앞)의 서명 thinking은 Claude가 반드시 요구하므로, 그것을 잃은 경우만 `409`입니다.
 - **Gemini**는 텍스트 전용이고, agy 출력 파싱은 실제 바이너리로 검증되지 않았습니다.
 - 예전 claudemock·GPTMock 프록시에서 시작한 대화는 reasoning 상태를 이어 갈 수 없습니다. 새 대화로 시작하세요.
 
@@ -191,9 +194,26 @@ LiteLLM 환경변수 `SUBMOCK_API_KEY`에는 `PROXY_API_KEYS` 중 하나를 넣�
 
 | 단계 | 상태 |
 |---|---|
-| 단위·통합 테스트 (가짜 upstream, 자격증명 없음) | 235건 통과, Windows·Linux(CI) |
+| 단위·통합 테스트 (가짜 upstream, 자격증명 없음) | 244건 통과, Windows·Linux(CI) |
 | 컨테이너: 첫 시작 도구 설치, 재시작, `/health`, `/v1/status` | CI에서 통과 |
 | 실제 구독으로 프록시를 거친 호출 | **아직 안 함.** 확인할 것: ChatGPT 429 응답 형식, xAI의 `/responses` OAuth 허용·refresh token 회전·device 로그인, 실제 도구 루프에서 Claude Code ⇄ GPT 변환, [spike/agy/SPIKE.md](spike/agy/SPIKE.md)의 전 항목 |
+
+## 대화 보존
+
+프록시는 대화를 저장하지 않습니다. 클라이언트가 매 턴 전체 이력을 다시 보내므로, 재시작이나 worker 교체로 보이는 대화가 사라지지는 않습니다. 잃을 수 있는 것은 숨은 상태이고, 기본값은 이를 막도록 맞춰져 있습니다.
+
+| 위험 | 동작 |
+|---|---|
+| 오래 이어 가는 대화 | reasoning 캡슐은 90일 유지됩니다(`STATE_TTL_SECONDS`, 최대 365일). *이전 턴*의 만료되거나 다른 모델의 캡슐은 빼고 알립니다(`x-submock-reasoning-dropped`). 현재 턴이 의존하는 상태(대기 중인 tool call 앞의 Claude 서명 thinking)를 잃었거나, 손상·다른 키의 캡슐만 `409`입니다. |
+| 대화가 많음 | Claude는 live worker를 최대 `CLAUDE_CLI_MAX_SESSIONS`개 유지합니다. 새 대화는 가장 오래 쉰 worker를 재활용하거나(그 대화는 다음 턴에 이력을 다시 가져옴), 바로 실패하지 않고 `CLAUDE_CLI_CAPACITY_WAIT_MS`만큼 기다립니다. Gemini는 같은 요청 속도로 쉬는 세션을 더 많이(6개) 유지합니다. ChatGPT·Grok은 세션 상태가 없습니다. |
+| 재시작·재배포 | `docker compose stop`은 종료 대기를 합니다. 새 턴은 `503 shutting_down`(클라이언트가 재시도), 진행 중인 턴은 `SHUTDOWN_DRAIN_SECONDS` 안에 마칩니다. |
+| 큰 턴 | 기본적으로 요청 본문 64MiB, upstream 이벤트 32MiB(base64 이미지)까지 받습니다. |
+
+운영 수칙:
+
+- **`STATE_KEY`를 `.env`와 함께 백업하세요.** 잃거나 바꾸면 진행 중인 모든 대화의 reasoning 연속성이 끊깁니다.
+- 볼륨 `router-data`(ChatGPT·Grok 로그인, 차단기 상태), `claude-config`, `gemini-config`(agy 설정과 저장된 대화)를 백업하세요. `tools`는 다시 만들 수 있습니다.
+- `GET /v1/status`에서 provider별 카운터를 볼 수 있습니다. 예: Claude `imports`(이력에서 다시 만든 대화), `evictions`, `capacityWaits`, `capacityRejections`. rejection이 늘면 부하에 비해 `CLAUDE_CLI_MAX_SESSIONS`가 작은 것입니다(worker마다 메모리를 씁니다).
 
 ## 보안 설계
 

@@ -11,7 +11,7 @@
  * Environment (read when the provider is created):
  *   GEMINI_AGY_BIN              agy binary (default `agy` on PATH; a .js/.mjs file runs with this Node)
  *   GEMINI_HOME                 workspaces, tmp dirs, conversations.json (default `${DATA_DIR}/gemini`)
- *   GEMINI_MAX_SESSIONS         live agy processes (default 2)
+ *   GEMINI_MAX_SESSIONS         live agy processes (default 6; idle sessions send no requests)
  *   GEMINI_MAX_CONCURRENT       active turns (default 1)
  *   GEMINI_MIN_INTERVAL_MS      minimum gap between turn starts (default 3000)
  *   GEMINI_SESSION_TTL_SECONDS  idle session lifetime (default 1800)
@@ -200,7 +200,7 @@ export function optionsFromEnv(config: Pick<Config, "dataDir">): GeminiOptions {
   return {
     agyBin: env("GEMINI_AGY_BIN") ?? "agy",
     home: resolve(env("GEMINI_HOME") ?? join(config.dataDir, "gemini")),
-    maxSessions: int("GEMINI_MAX_SESSIONS", 2, 1, 64),
+    maxSessions: int("GEMINI_MAX_SESSIONS", 6, 1, 64),
     maxConcurrent: int("GEMINI_MAX_CONCURRENT", 1, 1, 16),
     minIntervalMs: int("GEMINI_MIN_INTERVAL_MS", 3000, 0, 3_600_000),
     sessionTtlSeconds: int("GEMINI_SESSION_TTL_SECONDS", 1800, 1, 7 * 24 * 3600),

@@ -30,6 +30,8 @@ export interface ReasoningCodec {
   seal(block: JsonObject, context: StateContext, itemId: string): string;
   /** Identity is authenticated state, even when the client omits its public ID. */
   open(value: string, context: StateContext, itemId?: string): { itemId: string; block: JsonObject };
+  /** Classify without throwing: ok | other_scope (model/provider switch) | expired | invalid | foreign. */
+  status?(value: unknown, context: StateContext): "ok" | "other_scope" | "expired" | "invalid" | "foreign";
 }
 
 /** Native compacted context, not a public reasoning summary or an instruction. */
@@ -66,6 +68,8 @@ export interface RequestTranslationOptions {
   defaultThinkingBudget: number;
   applyPatchMode?: import("./responsesToMessagesPatchGrammar.js").ApplyPatchMode;
   developerMessageMode?: "reject" | "hoist";
+  /** Reasoning deliberately left out (switch or expiry) in turns that no longer need it. */
+  report?(reason: "other_scope" | "expired"): void;
 }
 
 export interface ResponseTranslationOptions {
