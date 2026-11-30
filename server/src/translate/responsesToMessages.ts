@@ -1,4 +1,5 @@
 import { ProxyError, type EventMapper, type JsonObject, type StateSealer, type TranslateContext, type Translator } from "../types.js";
+import { MAX_STATE_PLAINTEXT_BYTES } from "../state.js";
 import { failureEvents, registerTranslator } from "./index.js";
 import type { ApplyPatchMode } from "./responsesToMessagesPatchGrammar.js";
 import { prepareResponsesRequest } from "./responsesToMessagesRequest.js";
@@ -18,7 +19,9 @@ import { ResponsesError, type CompactionCodec, type CompactionState, type Prepar
 export const THINKING_KIND = "anthropic-thinking";
 export const COMPACTION_KIND = "anthropic-compaction";
 const MAX_BLOCK_BYTES = 1024 * 1024;
+// Must stay below the capsule codec ceiling so every issued state can be opened again.
 const MAX_STATE_BYTES = 7 * 1024 * 1024;
+if (MAX_STATE_BYTES >= MAX_STATE_PLAINTEXT_BYTES) throw new Error("compaction state limit exceeds the capsule ceiling");
 
 const record = (value: unknown): value is JsonObject => !!value && typeof value === "object" && !Array.isArray(value);
 

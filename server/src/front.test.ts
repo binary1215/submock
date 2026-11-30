@@ -125,6 +125,22 @@ test("models list has OpenAI and Anthropic shapes and hides protocol-pinned lega
   assert.equal(anthropic.data[0].type, "model");
 });
 
+test("image generation is bounded by the upstream timeout even if the provider ignores cancellation", async () => {
+  const hanging = new FakeProvider("chatgpt", "responses");
+  let aborted = false;
+  (hanging as unknown as { images: (b: unknown, c: { signal: AbortSignal }) => Promise<never> }).images =
+    (_b, c) => { c.signal.addEventListener("abort", () => { aborted = true; }); return new Promise<never>(() => {}); };
+  const s = await startTestServer([hanging], [{ alias: "gpt-x", provider: "chatgpt", model: "gpt-x" }], { timeoutMs: 25 });
+  try {
+    const started = Date.now();
+    const r = await s.post("/v1/images/generations", { prompt: "a cat" });
+    assert.equal(r.status, 504);
+    assert.equal((await r.json()).error.code, "timeout");
+    assert.ok(Date.now() - started < 2000, "answered promptly");
+    assert.ok(aborted, "provider was told to stop");
+  } finally { await s.close(); }
+});
+
 test("health needs no key and reveals nothing", async () => {
   const body = await (await fetch(server.base + "/health")).json();
   assert.deepEqual(body, { status: "ok" });

@@ -88,13 +88,25 @@ async function extra(kind: "compact" | "images", body: JsonObject, principal: st
   }
   const controller = new AbortController();
   res.once("close", () => { if (!res.writableFinished) controller.abort(); });
+  // Same per-turn upstream timeout as /v1/messages and /v1/responses. The race answers on time even if a
+  // provider ignores the abort signal; the abort still tells it to release its resources.
+  let timer: NodeJS.Timeout | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      reject(new ProxyError(504, "timeout", `The ${kind} request did not complete in time.`));
+    }, deps.timeoutMs);
+    timer.unref();
+  });
   try {
-    const result = await fn.call(provider, { ...body, ...(route ? { model: route.model } : {}) },
-      { requestId: `req_${Date.now()}`, principal, model: route?.model ?? String(body.model ?? ""), signal: controller.signal });
+    const result = await Promise.race([fn.call(provider, { ...body, ...(route ? { model: route.model } : {}) },
+      { requestId: `req_${Date.now()}`, principal, model: route?.model ?? String(body.model ?? ""), signal: controller.signal }), deadline]);
     sendJson(res, 200, result);
   } catch (error) {
     if (error instanceof ProxyError && error.accountBlocked) deps.breaker.trip(provider.id, error.code);
     throw error;
+  } finally {
+    clearTimeout(timer);
   }
 }
 

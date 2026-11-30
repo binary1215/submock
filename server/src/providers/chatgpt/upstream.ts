@@ -78,7 +78,11 @@ export function buildReasoningParam(baseEffort: string, baseSummary: string, ove
     const oEff = typeof overrides.effort === "string" ? overrides.effort.trim().toLowerCase() : "";
     const oSum = typeof overrides.summary === "string" ? overrides.summary.trim().toLowerCase() : "";
     if (oEff) {
-      if (!allowed.has(oEff)) throw invalid(`Unsupported reasoning effort: ${oEff.slice(0, 32)}`, "reasoning.effort", "invalid_reasoning");
+      if (!allowed.has(oEff)) {
+        throw invalid(oEff === "none"
+          ? "This model cannot disable reasoning (no 'none' effort); request a low effort or use a model that supports 'none'."
+          : `Unsupported reasoning effort: ${oEff.slice(0, 32)}`, "reasoning.effort", "invalid_reasoning");
+      }
       effort = oEff;
     }
     if (oSum) {

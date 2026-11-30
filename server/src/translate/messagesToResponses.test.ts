@@ -110,17 +110,24 @@ describe("request", () => {
     assert.ok(!JSON.stringify(out).includes("secret"));
   });
 
-  test("foreign or expired capsules are dropped", () => {
+  test("other providers' signatures are dropped; our capsules that cannot be restored are a 409", () => {
     const sig = state.seal("openai-reasoning", reasoningItem, { provider: "chatgpt", model: "gpt-up", principal: "p1" });
     const msgs = [{ role: "assistant", content: [{ type: "thinking", thinking: "t", signature: sig }] }];
     assert.equal(req({ messages: msgs }).input.length, 1, "own capsule replays");
+    // A Claude-style signature is not ours: dropped without error.
+    assert.deepEqual(req({ messages: [{ role: "assistant", content: [{ type: "thinking", thinking: "t", signature: "EqQBCkYIBxgCKkB..." }] }] }).input, []);
+    const is409 = (e: unknown) => e instanceof ProxyError && e.status === 409 && e.code === "invalid_reasoning_state";
+    // Other provider / model / key: no silent loss.
     for (const other of [{ ...ctx, provider: "grok" }, { ...ctx, model: "gpt-other" }, { ...ctx, principal: "p2" }]) {
-      assert.deepEqual(t.request({ messages: msgs }, other).input, []);
+      assert.throws(() => t.request({ messages: msgs }, other), is409);
     }
-    const expired = state.seal("openai-reasoning", reasoningItem, { provider: "chatgpt", model: "gpt-up", principal: "p1" });
+    // Corrupted capsule.
+    const corrupted = sig.slice(0, -4) + (sig.endsWith("AAAA") ? "BBBB" : "AAAA");
+    assert.throws(() => req({ messages: [{ role: "assistant", content: [{ type: "thinking", thinking: "t", signature: corrupted }] }] }), is409);
+    // Expired capsule.
     const realNow = Date.now;
     Date.now = () => realNow() + 7200_000;
-    try { assert.deepEqual(req({ messages: [{ role: "assistant", content: [{ type: "thinking", thinking: "", signature: expired }] }] }).input, []); }
+    try { assert.throws(() => req({ messages: msgs }), is409); }
     finally { Date.now = realNow; }
   });
 
@@ -160,7 +167,10 @@ describe("request", () => {
     const budget = (b: number) => req({ thinking: { type: "enabled", budget_tokens: b } }).reasoning.effort;
     assert.deepEqual([budget(1024), budget(4096), budget(16384), budget(32768)], ["low", "medium", "high", "xhigh"]);
     assert.deepEqual(req({ thinking: { type: "adaptive" } }).reasoning, { summary: "auto" });
-    assert.ok(!("reasoning" in req({ thinking: { type: "disabled" }, output_config: { effort: "high" } })));
+    // thinking disabled wins over effort and becomes an explicit "none" on ChatGPT (its default would be medium) ...
+    assert.deepEqual(req({ thinking: { type: "disabled" }, output_config: { effort: "high" } }).reasoning, { effort: "none" });
+    // ... while providers without a "none" level keep their own behaviour.
+    assert.ok(!("reasoning" in t.request({ messages: [], thinking: { type: "disabled" } }, { ...ctx, provider: "grok" })));
   });
 });
 

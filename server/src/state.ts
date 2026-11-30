@@ -2,6 +2,13 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:
 import type { JsonObject, StateSealer } from "./types.js";
 
 const PREFIX = "srs1.";
+/** Largest sealed value (JSON bytes). Every caller's own limit must stay below this. */
+export const MAX_STATE_PLAINTEXT_BYTES = 8 * 1024 * 1024;
+/** Envelope {"exp":<10 digits>,"v":...} plus slack. */
+const ENVELOPE_BYTES = 64;
+const IV_TAG_BYTES = 12 + 16;
+/** Capsule length for the largest value: prefix + base64url(iv + tag + ciphertext). */
+export const MAX_CAPSULE_CHARS = PREFIX.length + Math.ceil(((IV_TAG_BYTES + MAX_STATE_PLAINTEXT_BYTES + ENVELOPE_BYTES) * 4) / 3);
 
 /**
  * AES-256-GCM capsules for opaque state that must round-trip through a client (reasoning items,
@@ -29,12 +36,14 @@ export class StateCodec implements StateSealer {
     const cipher = createCipheriv("aes-256-gcm", this.key, iv);
     cipher.setAAD(this.aad(kind, aad));
     const plain = Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + this.ttlSeconds, v: value }));
+    // Refuse at issue time what open() could not accept later.
+    if (plain.length > MAX_STATE_PLAINTEXT_BYTES + ENVELOPE_BYTES) throw new Error("state value exceeds the capsule size limit");
     const body = Buffer.concat([cipher.update(plain), cipher.final()]);
     return PREFIX + Buffer.concat([iv, cipher.getAuthTag(), body]).toString("base64url");
   }
 
   open(kind: string, capsule: string, aad: JsonObject): JsonObject | undefined {
-    if (!this.isCapsule(capsule) || capsule.length > 2 * 1024 * 1024) return undefined;
+    if (!this.isCapsule(capsule) || capsule.length > MAX_CAPSULE_CHARS) return undefined;
     try {
       const raw = Buffer.from(capsule.slice(PREFIX.length), "base64url");
       const decipher = createDecipheriv("aes-256-gcm", this.key, raw.subarray(0, 12));

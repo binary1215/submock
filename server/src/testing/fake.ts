@@ -73,7 +73,7 @@ export function fakeRegistry(routes: ModelRoute[]): Registry {
   return { routes: map, enabledProviders: new Set(routes.map(r => r.provider)), list: () => [...map.values()] };
 }
 
-export async function startTestServer(providers: Provider[], routes: ModelRoute[]) {
+export async function startTestServer(providers: Provider[], routes: ModelRoute[], options: { timeoutMs?: number } = {}) {
   const breaker = new Breaker();
   const app = createApp({
     registry: fakeRegistry(routes),
@@ -81,7 +81,7 @@ export async function startTestServer(providers: Provider[], routes: ModelRoute[
     keys: new KeyRing([TEST_KEY]),
     breaker,
     state: new StateCodec(TEST_STATE_KEY, 3600),
-    timeoutMs: 10_000,
+    timeoutMs: options.timeoutMs ?? 10_000,
     readiness: new Readiness(0), // no caching: tests flip provider auth state between requests
   });
   await new Promise<void>(resolve => app.listen(0, "127.0.0.1", resolve));

@@ -34,6 +34,19 @@ test("state capsules round-trip and reject other bindings, tampering and other k
   assert.throws(() => new StateCodec("short", 3600));
 });
 
+test("large state capsules that can be issued can also be opened (no issue/restore size mismatch)", async () => {
+  const { MAX_STATE_PLAINTEXT_BYTES, MAX_CAPSULE_CHARS } = await import("./state.js");
+  const codec = new StateCodec(TEST_STATE_KEY, 3600);
+  const aad = { provider: "claude", model: "m", principal: "p" };
+  for (const bytes of [1.6 * 1024 * 1024, 7 * 1024 * 1024, MAX_STATE_PLAINTEXT_BYTES - 32]) {
+    const value = { blob: "x".repeat(Math.floor(bytes)) };
+    const capsule = codec.seal("anthropic-compaction", value, aad);
+    assert.ok(capsule.length <= MAX_CAPSULE_CHARS, `capsule for ${bytes} bytes fits the open() ceiling`);
+    assert.equal(codec.open("anthropic-compaction", capsule, aad)?.blob.length, value.blob.length);
+  }
+  assert.throws(() => codec.seal("anthropic-compaction", { blob: "x".repeat(MAX_STATE_PLAINTEXT_BYTES + 1024) }, aad));
+});
+
 test("registry routes plain ids plus legacy aliases and skips disabled entries", () => {
   const dir = mkdtempSync(join(tmpdir(), "reg-"));
   const file = join(dir, "m.toml");

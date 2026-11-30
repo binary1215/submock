@@ -90,12 +90,20 @@ function convertMessages(messages: JsonObject[], ctx: TranslateContext): JsonObj
         flush();
         input.push({ type: "function_call", call_id: String(block.id ?? ""), name: String(block.name ?? ""), arguments: JSON.stringify(block.input ?? {}) });
       } else if (block.type === "thinking") {
-        const item = ctx.state.isCapsule(block.signature) ? ctx.state.open(REASONING_KIND, block.signature, aadOf(ctx)) : undefined;
-        if (item && typeof item.encrypted_content === "string") {
+        // A signature that is not one of our capsules belongs to another provider (e.g. Claude): drop it.
+        if (!ctx.state.isCapsule(block.signature)) continue;
+        // Our capsule must open. A corrupted, expired, or other-model/provider/key capsule would otherwise
+        // become a successful call that silently lost reasoning continuity.
+        const item = ctx.state.open(REASONING_KIND, block.signature, aadOf(ctx));
+        if (!item) {
+          throw new ProxyError(409, "invalid_reasoning_state",
+            "A thinking block's reasoning state cannot be restored (corrupted, expired, or produced by another model, provider or key). Continue with the original model or start a new conversation.");
+        }
+        if (typeof item.encrypted_content === "string") {
           flush();
           input.push({ type: "reasoning", id: item.id, summary: Array.isArray(item.summary) ? item.summary : [], encrypted_content: item.encrypted_content });
         }
-        // Not ours, foreign, or expired: belongs to another provider; drop.
+        // Opened but without encrypted_content: the provider returned no replayable state for that turn.
       }
       // redacted_thinking, server tool blocks and others: dropped.
     }
@@ -171,7 +179,12 @@ export function translateRequest(body: JsonObject, ctx: TranslateContext): JsonO
   }
 
   const thinking = body.thinking;
-  if (thinking?.type !== "disabled") {
+  if (thinking?.type === "disabled") {
+    // Make "no reasoning" explicit where the backend has such a level; otherwise the provider's default
+    // effort would apply silently. ChatGPT validates "none" per model and rejects it with a clear 400
+    // where the model cannot disable reasoning. Grok and Gemini have no "none" level.
+    if (ctx.provider === "chatgpt") out.reasoning = { effort: "none" };
+  } else {
     const configured = body.output_config?.effort;
     const effort = EFFORTS.has(configured) ? configured
       : thinking?.type === "enabled" ? effortFromBudget(thinking.budget_tokens) : undefined;
