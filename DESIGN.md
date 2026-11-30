@@ -3,6 +3,9 @@
 Claude · ChatGPT · Gemini · Grok 네 개의 **개인 구독 요금제**를 하나의 레포와 하나의 게이트웨이(LiteLLM)로 라우팅하기 위한 설계입니다.
 아직 GitHub 레포는 만들지 않았고, 이 폴더는 로컬 설계 단계입니다.
 
+> **2026-11-30 갱신: 단일 프록시로 전환.** 아래 1~6절의 "provider별 별도 프록시 + LiteLLM 라우팅" 구성은 대체되었습니다.
+> 현재 구조는 `server/` 하나의 TypeScript 프록시가 `/v1/messages`와 `/v1/responses`를 모두 받아 모델별로 claude(공식 CLI), chatgpt(Codex 백엔드), grok(api.x.ai, xAI OAuth) driver로 보내는 방식입니다. 입구와 provider의 프로토콜이 같으면 그대로 통과시키고, 다르면 Messages⇄Responses 변환기를 씁니다. LiteLLM은 앞단에 그대로 둡니다. 사용법은 README.md를 보세요. 7절(위험), 8절, 5.3절(Gemini), 5.5절은 여전히 유효합니다.
+
 ## 1. 결정 사항
 
 | 항목 | 결정 | 근거 |

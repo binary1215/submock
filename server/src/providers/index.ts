@@ -6,7 +6,7 @@ import type { Provider } from "../types.js";
  * when its provider is enabled in the registry, so a disabled provider costs nothing at runtime.
  */
 const factories: Record<string, () => Promise<{ create(config: Config): Provider | Promise<Provider> }>> = {
-  // claude:  () => import("./claude/index.js"),
+  claude: () => import("./claude/index.js"),
   chatgpt: () => import("./chatgpt/index.js"),
   grok: () => import("./grok/index.js"),
 };

@@ -232,4 +232,4 @@ export class ChatGptAuth {
 }
 
 export const loginRequired = () =>
-  new ProxyError(401, "chatgpt_login_required", "ChatGPT credentials are missing or expired; run the ChatGPT login.");
+  new ProxyError(503, "chatgpt_login_required", "ChatGPT credentials are missing or expired; run the ChatGPT login.");

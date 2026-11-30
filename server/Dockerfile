@@ -30,6 +30,8 @@ ENV NODE_ENV=production \
     DATA_DIR=/data \
     REGISTRY_PATH=/app/registry/models.toml \
     CLAUDE_CONFIG_DIR=/home/node/.claude \
+    CLAUDE_CLI_EXECUTABLE=/usr/local/bin/claude \
+    CLAUDE_CLI_RUNTIME_DIR=/tmp/claude-cli \
     DISABLE_AUTOUPDATER=1 \
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
 USER node

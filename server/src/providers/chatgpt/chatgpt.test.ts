@@ -220,7 +220,7 @@ describe("chatgpt auth", () => {
     // Rejected refresh grant means the login is gone.
     backend.handlers["/oauth/token"] = (_r, res) => json(res, 400, { error: "invalid_grant" });
     now += 10 * 60_000;
-    await rejects(auth.credentials(), 401, "chatgpt_login_required");
+    await rejects(auth.credentials(), 503, "chatgpt_login_required");
   });
 
   it("writes auth.json atomically with mode 0600 and GPTMock layout", () => {
@@ -252,13 +252,13 @@ describe("chatgpt auth", () => {
     writeAuth(goodTokens("stale"));
     backend.handlers["/responses"] = (_r, res) => json(res, 401, { error: { message: "nope" } });
     backend.handlers["/oauth/token"] = (_r, res) => json(res, 200, { access_token: accessToken("fresh") });
-    await rejects(provider().open({ model: "gpt-6-sol", input: "x" }, ctx("gpt-6-sol")), 401, "chatgpt_login_required");
+    await rejects(provider().open({ model: "gpt-6-sol", input: "x" }, ctx("gpt-6-sol")), 503, "chatgpt_login_required");
     assert.equal(backend.of("/responses").length, 2);
     assert.equal(backend.of("/oauth/token").length, 1);
   });
 
   it("requires credentials", async () => {
-    await rejects(provider().open({ model: "gpt-6-sol", input: "x" }, ctx("gpt-6-sol")), 401, "chatgpt_login_required");
+    await rejects(provider().open({ model: "gpt-6-sol", input: "x" }, ctx("gpt-6-sol")), 503, "chatgpt_login_required");
   });
 });
 
