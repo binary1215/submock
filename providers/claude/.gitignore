@@ -1,0 +1,54 @@
+# Dependencies
+node_modules/
+admin/node_modules/
+
+# Build output
+dist/
+admin/.next/
+admin/out/
+
+# Environment variables (may contain secrets)
+.env
+.env.local
+.env.production
+.env.*.local
+.env.*
+!.env.example
+!.env.adapter.example
+!.env.cli.example
+
+# Database and runtime data
+data/
+*.db
+*.sqlite
+*.sqlite3
+
+# Claude Code local settings (contains machine-specific paths, IPs)
+.claude/
+**/.credentials.json*
+**/.claude.json*
+**/.proxy-auth*
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/
+.idea/
+
+# Certificates & keys
+*.pem
+*.key
+*.crt
+
+# SSH keys and other secrets
+secrets/
+private/
+.agent-work/
+
+# Local verification output
+*.log
+__pycache__/
+*.py[cod]
+.venv/
