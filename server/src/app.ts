@@ -1,6 +1,7 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { KeyRing } from "./auth.js";
 import { errorBody, sendJson, serveTurn, type FrontDeps } from "./front.js";
+import "./translate/all.js";
 import { ProxyError, type JsonObject, type Protocol } from "./types.js";
 
 const MAX_BODY = 32 * 1024 * 1024;

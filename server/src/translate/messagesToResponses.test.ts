@@ -135,11 +135,14 @@ describe("request", () => {
     assert.ok(!("parallel_tool_calls" in req({ tool_choice: { type: "auto" } })));
     for (const type of ["web_search_20250305", "bash_20250124", "text_editor_20250728", "computer_20250124", "code_execution_20250825"]) {
       rejects({ tools: [{ type, name: "x" }] }, "unsupported_tool");
+      const mixed = req({ tools: [{ type, name: "x" }, { name: "Read", input_schema: { type: "object" } }] });
+      assert.deepEqual(mixed.tools.map((x: { name: string }) => x.name), ["Read"], "server tools dropped on agent turns");
     }
   });
 
   test("rejected top-level fields", () => {
-    for (const f of ["context_management", "container", "mcp_servers"]) rejects({ [f]: {} }, "unsupported_parameter");
+    for (const f of ["container", "mcp_servers"]) rejects({ [f]: {} }, "unsupported_parameter");
+    assert.ok(!("context_management" in req({ context_management: { edits: [] } })), "context_management is dropped");
     rejects({ messages: "nope" }, "invalid_request");
   });
 

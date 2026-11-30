@@ -150,6 +150,7 @@ export async function serveTurn(front: Protocol, body: JsonObject, principal: st
     clearTimeout(timer);
     res.off("close", onClose);
     call?.close();
-    logRequest({ ...log, status, outcome, ms: Date.now() - started, usage: usageOf(front, acc.result()), code });
+    // Partial streams carry placeholder counters (e.g. message_start zeros); only a completed turn reports usage.
+    logRequest({ ...log, status, outcome, ms: Date.now() - started, usage: outcome === "success" ? usageOf(front, acc.result()) : {}, code });
   }
 }

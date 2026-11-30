@@ -77,12 +77,14 @@ test("responses recovers an elided terminal output from completed items", async 
   assert.equal(body.output[0].content[0].text, "X");
 });
 
-test("cross-protocol request without an installed translator is a clean 501", async () => {
-  const r = await server.post("/v1/messages", { model: "gpt-x", messages: [] });
-  assert.equal(r.status, 501);
-  assert.equal((await r.json()).type, "error");
+test("a Messages client can use a Responses-native provider through the translator", async () => {
+  const r = await server.post("/v1/messages", { model: "gpt-x", messages: [{ role: "user", content: "hi" }] });
+  assert.equal(r.status, 200);
+  const body = await r.json();
+  assert.equal(body.type, "message");
+  assert.equal(body.content[0].text, "Hi");
+  assert.ok(Array.isArray(gpt.received[0].input), "provider received a Responses body");
 });
-
 test("open() errors keep their status and do not commit", async () => {
   claude.script.openError = new ProxyError(429, "rate_limited", "Slow down.");
   const r = await server.post("/v1/messages", { model: "claude-x", messages: [] });

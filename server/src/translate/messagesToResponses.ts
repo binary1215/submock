@@ -11,7 +11,9 @@ import { failureEvents, registerTranslator } from "./index.js";
 
 const REASONING_KIND = "openai-reasoning";
 const EFFORTS = new Set(["low", "medium", "high", "xhigh", "max"]);
-const REJECTED_FIELDS = ["context_management", "container", "mcp_servers"];
+// context_management (Anthropic context editing) has no Responses equivalent; it is dropped, not
+// rejected, because Claude Code sends it on ordinary turns.
+const REJECTED_FIELDS = ["container", "mcp_servers"];
 
 const bad = (message: string, code = "invalid_request") => new ProxyError(400, code, message);
 const aadOf = (ctx: TranslateContext) => ({ provider: ctx.provider, model: ctx.model, principal: ctx.principal });
@@ -105,10 +107,15 @@ function convertMessages(messages: JsonObject[], ctx: TranslateContext): JsonObj
 function convertTools(tools: unknown): JsonObject[] | undefined {
   if (tools === undefined || tools === null) return undefined;
   if (!Array.isArray(tools)) throw bad("tools must be an array.");
-  return tools.map((t: JsonObject) => {
-    if (t?.type !== undefined && t.type !== "custom") {
-      throw bad(`Tool type '${String(t.type).slice(0, 64)}' is not supported by this model.`, "unsupported_tool");
-    }
+  // Anthropic server tools (web_search_*, bash_*, ...) cannot run on this backend. On ordinary
+  // agent turns they are dropped so the client's own tools keep working; a request made only of
+  // server tools is rejected rather than silently answered without the tool.
+  const isServer = (t: JsonObject) => t?.type !== undefined && t.type !== "custom";
+  const custom = tools.filter((t: JsonObject) => !isServer(t));
+  if (!custom.length && tools.length) {
+    throw bad(`Tool type '${String(tools[0]?.type).slice(0, 64)}' is not supported by this model.`, "unsupported_tool");
+  }
+  return custom.map((t: JsonObject) => {
     if (typeof t?.name !== "string" || !t.name) throw bad("Each tool needs a name.");
     const tool: JsonObject = { type: "function", name: t.name, parameters: t.input_schema ?? { type: "object", properties: {} }, strict: false };
     if (typeof t.description === "string") tool.description = t.description;
