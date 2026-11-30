@@ -1,0 +1,104 @@
+# subscription-router: 구독 어댑터 컨테이너 (LiteLLM은 기존 스택에서 별도로 운영)
+#
+#   cp .env.example .env   # 값 채우기 (커밋 금지)
+#   docker compose --profile claude --profile chatgpt up -d --build
+#   docker compose --profile chatgpt-login run --rm chatgpt-login   # ChatGPT 최초 로그인
+#
+# LiteLLM이 다른 LAN 호스트에 있으므로 provider 포트는 LAN_BIND_IP에만 바인딩하고,
+# 각 provider의 API 키를 필수로 요구합니다. Grok은 컨테이너가 없습니다(providers/grok).
+# 각 provider 디렉터리의 기존 compose 파일은 단독 실행용으로 그대로 둡니다.
+
+x-hardening: &hardening
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  init: true
+  restart: unless-stopped
+
+services:
+  claude:
+    profiles: [claude]
+    <<: *hardening
+    build:
+      context: providers/claude
+      target: ${PROXY_BUILD_TARGET:-default}
+      args:
+        CLAUDE_CODE_VERSION: ${CLAUDE_CODE_VERSION:-2.1.322}
+    environment:
+      PORT: "3456"
+      DATABASE_PATH: /app/data/proxy.db
+      CLAUDE_INFERENCE_BACKEND: ${CLAUDE_INFERENCE_BACKEND:-cli}
+      CLAUDE_CLI_RUNTIME_DIR: /tmp/claude-proxy-cli
+      CLAUDE_CLI_SESSION_TTL_SECONDS: ${CLAUDE_CLI_SESSION_TTL_SECONDS:-3600}
+      CLAUDE_CLI_MAX_SESSIONS: ${CLAUDE_CLI_MAX_SESSIONS:-8}
+      UPSTREAM_AUTH_SOURCE: ${UPSTREAM_AUTH_SOURCE:-configured}
+      CLAUDE_AUTH_AUTO_REFRESH: ${CLAUDE_AUTH_AUTO_REFRESH:-false}
+      ADMIN_API_SECRET: ${ADMIN_API_SECRET:?Set a dedicated proxy admin secret}
+      ANTHROPIC_BASE_URL: ${ANTHROPIC_BASE_URL:-https://api.anthropic.com}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      CLAUDE_CODE_OAUTH_TOKEN: ${CLAUDE_CODE_OAUTH_TOKEN:-}
+      UPSTREAM_TIMEOUT_MS: ${UPSTREAM_TIMEOUT_MS:-300000}
+      RESPONSES_ENABLED: ${RESPONSES_ENABLED:-true}
+      RESPONSES_STATE_KEY: ${RESPONSES_STATE_KEY:?Set a canonical base64 32-byte state key}
+      RESPONSES_STATE_TTL_SECONDS: ${RESPONSES_STATE_TTL_SECONDS:-604800}
+      RESPONSES_MAX_OUTPUT_TOKENS: ${RESPONSES_MAX_OUTPUT_TOKENS:-8192}
+      RESPONSES_THINKING_BUDGET_TOKENS: ${RESPONSES_THINKING_BUDGET_TOKENS:-1024}
+      RESPONSES_APPLY_PATCH_MODE: ${RESPONSES_APPLY_PATCH_MODE:-reject}
+      RESPONSES_DEVELOPER_MESSAGE_MODE: ${RESPONSES_DEVELOPER_MESSAGE_MODE:-reject}
+      AUTH_DISABLED: "false"
+      OLLAMA_URL: ${OLLAMA_URL:-http://127.0.0.1:11434}
+    ports:
+      - "${LAN_BIND_IP:?Set the provider host LAN IP}:${CLAUDE_PORT:-13456}:3456"
+    volumes:
+      - claude-data:/app/data
+    tmpfs:
+      - /tmp:size=256m,mode=1777
+
+  chatgpt:
+    profiles: [chatgpt]
+    <<: *hardening
+    build:
+      context: providers/chatgpt
+      dockerfile: docker/Dockerfile
+    command: ["serve", "--host", "0.0.0.0"]
+    environment:
+      GPTMOCK_HOME: /data
+      GPTMOCK_API_KEY: ${GPTMOCK_API_KEY:?Set a long random API key; LiteLLM sends it}
+      GPTMOCK_CORS_ORIGINS: ""
+      GPTMOCK_OUTPUT_TOKEN_POLICY: ${GPTMOCK_OUTPUT_TOKEN_POLICY:-omit}
+    ports:
+      - "${LAN_BIND_IP:?Set the provider host LAN IP}:${GPTMOCK_PORT:-18000}:8000"
+    volumes:
+      - chatgpt-data:/data
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    pids_limit: 256
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health').status==200 else 1)\""]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 120s
+
+  # 최초 로그인 전용. OAuth 콜백 포트는 loopback에만 열고, 로그인 후 컨테이너가 종료됩니다.
+  chatgpt-login:
+    profiles: [chatgpt-login]
+    <<: *hardening
+    restart: "no"
+    build:
+      context: providers/chatgpt
+      dockerfile: docker/Dockerfile
+    command: ["login"]
+    environment:
+      GPTMOCK_HOME: /data
+      GPTMOCK_LOGIN_BIND: 0.0.0.0
+    ports:
+      - "127.0.0.1:1455:1455"
+    volumes:
+      - chatgpt-data:/data
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+
+volumes:
+  claude-data:
+  chatgpt-data:

@@ -1,0 +1,12 @@
+# registry/hosts.local.toml로 복사해서 실제 주소를 넣습니다(gitignore 대상).
+# 키 값은 넣지 않습니다. LiteLLM 환경변수로만 전달합니다.
+
+[providers.claude]
+base_url = "http://192.0.2.10:13456"
+
+[providers.chatgpt]
+base_url = "http://192.0.2.10:18000"
+
+# [providers.gemini]
+# enabled = true
+# base_url = "http://192.0.2.10:18080"

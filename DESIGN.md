@@ -33,10 +33,10 @@ Claude · ChatGPT · Gemini · Grok 네 개의 **개인 구독 요금제**를 �
 
 ```text
 subscription-router/
-  registry/models.yaml        # 단일 진실 공급원: 모델 → provider/API/alias
+  registry/models.toml        # 단일 진실 공급원: 모델 → provider/API/alias
   gateway/
-    generate.py               # models.yaml → litellm.config.yaml (model_list) 생성
-    litellm.config.yaml       # 생성물 (커밋하되 수정 금지)
+    generate.py               # models.toml → litellm.models.yaml (model_list) 생성
+    litellm.models.yaml       # 생성물 (커밋하되 수정 금지)
   providers/
     claude/                   # git subtree ← binary1215/claudemock (master)
     chatgpt/                  # git subtree ← binary1215/GPTMock (main)
@@ -51,7 +51,7 @@ subscription-router/
 
 ## 4. 모델 레지스트리와 LiteLLM 생성
 
-`registry/models.example.yaml`을 참고하세요. 규칙은 다음과 같습니다.
+`registry/models.toml`(주소 덮어쓰기는 `registry/hosts.local.toml`)을 참고하세요. 규칙은 다음과 같습니다.
 
 - `alias`는 클라이언트가 쓰는 이름입니다. **기존 alias(`claude-opus-5-5-claude`, `-codex`, `gpt-6.1-sol` 등)는 그대로 유지합니다.**
 - 한 모델이 여러 API 형식으로 노출되면 `endpoints`에 나열합니다. 생성기가 LiteLLM deployment를 그 수만큼 만듭니다.
@@ -87,6 +87,7 @@ subscription-router/
   - `os.open(..., 0o600)`으로 파일 생성
 - `upstream.py:21-25`의 하드코딩 모델 목록을 `model_registry`로 일원화
 - README가 안내하는 브랜치를 main으로 수정하고, `feat/*`와 `codex/*` 브랜치는 정리
+- 테스트 순서 의존 수정: 전체 suite에서 `tests/test_pre_pr_contracts.py` 4건 실패(단독 실행 시 통과). 원본 레포에서도 동일하게 재현됨(2026-11-30, Windows/Python 3.13). 앞선 테스트가 자격증명 상태를 오염시키는 것으로 보임
 
 ### 5.3 gemini (agy-bridge, 신규, opt-in)
 **전제: 계정 정지 위험이 남아 있습니다. 주 계정이 아닌 전용 Google 계정을 권장합니다.**
@@ -131,7 +132,7 @@ SDK에는 이력을 주입하는 API가 없습니다(`history=`, `messages=` 같
 1. LiteLLM 컨테이너에 `XAI_OAUTH_TOKEN_DIR=/app/xai_oauth`를 설정하고 전용 볼륨(0700)을 마운트합니다.
 2. 1회 로그인: `docker exec -it litellm litellm xai-oauth login --no-browser`
    - 콜백은 `127.0.0.1:56121`입니다. 원격 서버라면 SSH 포트포워딩으로 받습니다. device-auth가 지원되면 그쪽을 씁니다(spike로 확인).
-3. `models.yaml`의 grok 항목 → `xai/<model>` + `use_xai_oauth: true`. 모델 목록은 10/19 조사 결과(`.agent-work/20261019-xai-inspect/models-registration.json`)를 다시 확인한 뒤 씁니다.
+3. `models.toml`의 grok 항목 → `xai/<model>` + `use_xai_oauth: true`. 모델 목록은 10/19 조사 결과(`.agent-work/20261019-xai-inspect/models-registration.json`)를 다시 확인한 뒤 씁니다.
 4. 주의: 이 xAI 모듈에는 refresh 실패 시 backoff가 없고 lock이 프로세스 단위입니다. LiteLLM worker를 여러 개 두면 refresh token이 1회용이라 갱신 경쟁이 생길 수 있습니다(확인 필요). **worker 1개로 운영하거나, 경쟁이 실제로 생기는지 검증**합니다.
 
 ### 5.5 참고 구현: Moris-kr/ai-chatroom (MIT, 2026-11-30 검토)
@@ -184,7 +185,7 @@ SDK에는 이력을 주입하는 API가 없습니다(`history=`, `messages=` 같
 
 | 단계 | 내용 | 완료 기준 |
 |---|---|---|
-| P0 | 이 설계 확정, models.yaml 초안 | 사용자 승인 |
+| P0 | 이 설계 확정, models.toml 초안 | 사용자 승인 |
 | P1 | 레포 생성, claude/chatgpt subtree 이관, compose 통합. **기능 변경 없이** 기존 운영과 동일하게 | 기존 LiteLLM alias로 회귀 테스트 통과 |
 | P2 | 보안 기준선과 리뷰 버그 수정 (5.1, 5.2) | 각 provider 테스트 + 수정 항목별 회귀 테스트 |
 | P3 | Grok: LiteLLM xai-oauth 로그인과 모델 등록 | 텍스트, 스트리밍, tool call 실호출 확인 |
