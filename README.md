@@ -1,4 +1,4 @@
-# subscription-router
+# submock
 
 **One proxy** that lets any Anthropic-Messages or OpenAI-Responses client use personal **Claude, ChatGPT and Grok subscriptions** (Gemini planned, off by default).
 

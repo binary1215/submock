@@ -3,7 +3,7 @@
  *
  * Parameters mirror LiteLLM v1.103.1 `litellm/llms/xai/oauth.py` (`use_xai_oauth`): public client,
  * PKCE S256, scope incl. `grok-cli:access api:access`, refresh 120 s before expiry. No client
- * impersonation: every request carries `user-agent: subscription-router/0.1` and nothing else that
+ * impersonation: every request carries `user-agent: submock/0.1` and nothing else that
  * identifies a client.
  *
  * Refresh tokens are reported to be single-use (rotating). Therefore:
@@ -22,7 +22,7 @@ import { ProxyError, type AuthStatus, type JsonObject } from "../../types.js";
 export const DEFAULT_ISSUER = "https://auth.x.ai";
 export const CLIENT_ID = "b1a00492-073a-47ea-816f-4c329264a828";
 export const SCOPE = "openid profile email offline_access grok-cli:access api:access";
-export const USER_AGENT = "subscription-router/0.1";
+export const USER_AGENT = "submock/0.1";
 export const EXPIRY_SKEW_MS = 120_000;
 export const BACKOFF_BASE_MS = 1_000;
 export const BACKOFF_CAP_MS = 300_000;

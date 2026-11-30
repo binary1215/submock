@@ -53,7 +53,7 @@ test("responses wire: plain bearer, no impersonation, store:false, include only 
   const req = api.requests[0];
   assert.equal(req.path, "/v1/responses");
   assert.equal(req.headers.authorization, "Bearer a1");
-  assert.equal(req.headers["user-agent"], "subscription-router/0.1");
+  assert.equal(req.headers["user-agent"], "submock/0.1");
   assert.ok(!Object.keys(req.headers).some(h => /grok|x-client|originator/i.test(h)), "no client headers");
   assert.equal(req.body.model, "grok-up");
   assert.equal(req.body.store, false);

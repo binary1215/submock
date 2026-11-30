@@ -1,5 +1,5 @@
 {
-  "name": "subscription-router-claude-worker",
+  "name": "submock-claude-worker",
   "version": "1.0.0",
   "private": true,
   "type": "module",

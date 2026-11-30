@@ -1,4 +1,4 @@
-# subscription-router: one proxy for Claude, ChatGPT and Grok subscriptions.
+# submock: one proxy for Claude, ChatGPT and Grok subscriptions.
 #
 #   cp .env.example .env                                   # fill in (never commit)
 #   docker compose build

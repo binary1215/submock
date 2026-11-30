@@ -1,5 +1,5 @@
 # Single proxy image. Build from the repository root:
-#   docker build -f server/Dockerfile -t subscription-router .
+#   docker build -f server/Dockerfile -t submock .
 # Pin the Antigravity CLI (gemini provider) to a reviewed release:
 #   --build-arg AGY_URL=<manifest url> --build-arg AGY_SHA512=<manifest sha512>
 

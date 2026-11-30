@@ -1,4 +1,4 @@
-# subscription-router 설계 (초안, 2026-11-30)
+# submock 설계 (초안, 2026-11-30)
 
 Claude · ChatGPT · Gemini · Grok 네 개의 **개인 구독 요금제**를 하나의 레포와 하나의 게이트웨이(LiteLLM)로 라우팅하기 위한 설계입니다.
 아직 GitHub 레포는 만들지 않았고, 이 폴더는 로컬 설계 단계입니다.
@@ -35,7 +35,7 @@ Claude · ChatGPT · Gemini · Grok 네 개의 **개인 구독 요금제**를 �
 ## 3. 레포 구조 (목표)
 
 ```text
-subscription-router/
+submock/
   registry/models.toml        # 단일 진실 공급원: 모델 → provider/API/alias
   gateway/
     generate.py               # models.toml → litellm.models.yaml (model_list) 생성
