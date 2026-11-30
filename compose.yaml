@@ -35,6 +35,7 @@ services:
       CHATGPT_LOGIN_BIND: 0.0.0.0
       # gemini is disabled in registry/models.toml; enabling it accepts the risks in DESIGN.md §7
       GEMINI_MANAGE_SETTINGS: ${GEMINI_MANAGE_SETTINGS:-true}
+      ENABLE_PROVIDERS: ${ENABLE_PROVIDERS:-}
     ports:
       - "${LAN_BIND_IP:?Set the host LAN IP LiteLLM uses}:${ROUTER_PORT:-18080}:8080"
     volumes:
