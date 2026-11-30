@@ -76,19 +76,40 @@ jobs:
             type=raw,value=latest,enable={{is_default_branch}}
             type=semver,pattern={{version}}
 
-      - name: Build (and push on main / tags)
+      - name: Build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: server/Dockerfile
           platforms: linux/amd64
-          push: ${{ github.event_name != 'pull_request' }}
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          # Optional pin of the Antigravity CLI: set repository variables AGY_URL and AGY_SHA512
-          # (both or neither) to values from a manifest you reviewed. Empty = latest, logged.
-          build-args: |
-            AGY_URL=${{ vars.AGY_URL }}
-            AGY_SHA512=${{ vars.AGY_SHA512 }}
+          load: true
+          tags: submock:ci
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Smoke test (first-start tool install, health, status)
+        run: |
+          set -euo pipefail
+          docker volume create submock-tools >/dev/null
+          # 1. Entrypoint installs the third-party CLIs into the tools volume, then runs the given command.
+          docker run --rm -v submock-tools:/tools submock:ci             sh -c 'claude --version && test -x /tools/agy/agy && test -d /tools/claude-worker/node_modules/@anthropic-ai/claude-agent-sdk'             2>&1 | tee /tmp/first-start.log
+          if grep -q '"tools_install_failed"' /tmp/first-start.log; then echo "tool install failed"; exit 1; fi
+          # 2. Second start reuses the volume and serves HTTP.
+          docker run -d --name submock -p 127.0.0.1:18080:8080 -v submock-tools:/tools             -e PROXY_API_KEYS=ci-key -e STATE_KEY="$(openssl rand -base64 32)" submock:ci
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:18080/health && break; sleep 2; done
+          curl -fsS -H 'authorization: Bearer ci-key' http://127.0.0.1:18080/v1/status | tee /tmp/status.json
+          grep -q '"claude"' /tmp/status.json && grep -q '"gemini"' /tmp/status.json
+          if docker logs submock 2>&1 | grep -q '"tools_install'; then echo "second start reinstalled tools"; exit 1; fi
+          docker rm -f submock >/dev/null
+
+      - name: Push (main / tags)
+        if: github.event_name != 'pull_request'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: server/Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha

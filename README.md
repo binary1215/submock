@@ -43,11 +43,13 @@ e.g. `gpt-6.2-sol-claude` = GPT in Claude Code, `claude-opus-5-5-openai` = Claud
 ## Run
 ```sh
 cp .env.example .env                      # fill in
-docker compose build
+docker compose pull                       # public image ghcr.io/binary1215/submock (or: docker compose build)
 docker compose run --rm -p 127.0.0.1:1455:1455 router node dist/providers/chatgpt/login.js
 docker compose run --rm router node dist/providers/grok/login.js --device
 docker compose up -d
 ```
+The image contains only this project's code. On first start the entrypoint installs the Claude Code CLI, the Claude Agent SDK worker dependencies and the Antigravity CLI from their official sources into the `tools` volume (network required; versions via `CLAUDE_CODE_VERSION`, `AGY_URL`+`AGY_SHA512`).
+
 An existing GPTMock `auth.json` can be copied into the `router-data` volume under `chatgpt/`.
 
 **Gemini (opt-in).** Antigravity's terms forbid third-party software using the subscription and accounts have been suspended for it (DESIGN.md §7). Logging in is the opt-in: only on a dedicated account, after working through [spike/agy/SPIKE.md](spike/agy/SPIKE.md), run `docker compose run --rm -it router agy` once. `DISABLE_PROVIDERS=gemini` switches it off entirely. The provider runs `agy` with every built-in tool denied (`GEMINI_MANAGE_SETTINGS=true` writes the policy), relays client tools through a local MCP broker, paces turns, and stops on 429 or `TOS_VIOLATION`.

@@ -1,23 +1,29 @@
 # submock: one proxy for Claude, ChatGPT and Grok subscriptions.
 #
 #   cp .env.example .env                                   # fill in (never commit)
-#   docker compose build
+#   docker compose pull                                    # public image ghcr.io/binary1215/submock (or: docker compose build)
 #   docker compose run --rm -p 127.0.0.1:1455:1455 router node dist/providers/chatgpt/login.js
 #   docker compose run --rm router node dist/providers/grok/login.js --device
 #   docker compose run --rm -it router claude auth login     # only for CLAUDE_AUTH_SOURCE=claude_cli
-#   docker compose run --rm -it router agy                    # gemini (opt-in): one interactive login
+#   docker compose run --rm -it router agy                    # gemini: logging in is the opt-in
 #   docker compose up -d
+#
+# The image contains no third-party CLI. On first start the entrypoint installs Claude Code, the
+# Claude Agent SDK worker and agy from their official sources into the `tools` volume (needs network).
 #
 # LiteLLM (separate stack) reaches the proxy on LAN_BIND_IP:ROUTER_PORT with a PROXY_API_KEYS key.
 
 services:
   router:
+    image: ${SUBMOCK_IMAGE:-ghcr.io/binary1215/submock:latest}
     build:
       context: .
       dockerfile: server/Dockerfile
-      args:
-        CLAUDE_CODE_VERSION: ${CLAUDE_CODE_VERSION:-2.1.322}
     environment:
+      # third-party tool versions installed into the tools volume at start
+      CLAUDE_CODE_VERSION: ${CLAUDE_CODE_VERSION:-2.1.322}
+      AGY_URL: ${AGY_URL:-}
+      AGY_SHA512: ${AGY_SHA512:-}
       PROXY_API_KEYS: ${PROXY_API_KEYS:?Set one or more client API keys, comma separated}
       STATE_KEY: ${STATE_KEY:?Set a canonical base64 32-byte key (openssl rand -base64 32)}
       UPSTREAM_TIMEOUT_MS: ${UPSTREAM_TIMEOUT_MS:-600000}
@@ -40,6 +46,7 @@ services:
       - "${LAN_BIND_IP:?Set the host LAN IP LiteLLM uses}:${ROUTER_PORT:-18080}:8080"
     volumes:
       - router-data:/data             # chatgpt/ and grok/ auth.json, breaker state
+      - tools:/tools                  # Claude Code, Agent SDK worker deps, agy (installed at first start)
       - claude-config:/home/node/.claude
       - gemini-config:/home/node/.gemini      # agy settings, conversations (credentials: OS keyring, see spike S1b)
     read_only: true
@@ -58,5 +65,6 @@ services:
 
 volumes:
   router-data:
+  tools:
   claude-config:
   gemini-config:
