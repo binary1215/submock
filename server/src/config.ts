@@ -18,8 +18,8 @@ export function loadConfig() {
     stateTtlSeconds: int("STATE_TTL_SECONDS", 7 * 24 * 3600, 60, 30 * 24 * 3600),
     timeoutMs: int("UPSTREAM_TIMEOUT_MS", 600_000, 1_000, 3_600_000),
     registryPath: resolve(process.env.REGISTRY_PATH ?? "../registry/models.toml"),
-    /** Opt-in providers that are disabled in the registry (e.g. ENABLE_PROVIDERS=gemini). */
-    enableProviders: (process.env.ENABLE_PROVIDERS ?? "").split(",").map(s => s.trim()).filter(Boolean),
+    /** Providers to switch off entirely (default: none). A provider without a login is refused per request anyway. */
+    disableProviders: (process.env.DISABLE_PROVIDERS ?? "").split(",").map(s => s.trim()).filter(Boolean),
     dataDir,
     breakerFile: join(dataDir, "blocked-providers.json"),
   };

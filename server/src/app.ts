@@ -2,6 +2,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { KeyRing } from "./auth.js";
 import { errorBody, sendJson, serveTurn, type FrontDeps } from "./front.js";
 import "./translate/all.js";
+import { Readiness } from "./readiness.js";
 import { ProxyError, type JsonObject, type Protocol } from "./types.js";
 
 const MAX_BODY = 32 * 1024 * 1024;
@@ -28,7 +29,8 @@ export interface AppDeps extends FrontDeps {
 }
 
 /** HTTP surface: /v1/messages, /v1/responses(/compact), /v1/images/generations, /v1/models, /health. */
-export function createApp(deps: AppDeps): Server {
+export function createApp(input: AppDeps): Server {
+  const deps: AppDeps = { ...input, readiness: input.readiness ?? new Readiness() };
   return createServer((req, res) => {
     void handle(req, res, deps).catch(() => {
       if (!res.headersSent) sendJson(res, 500, { error: { type: "server_error", code: "internal_error", message: "Internal error." } });
@@ -53,7 +55,7 @@ async function handle(req: IncomingMessage, res: ServerResponse, deps: AppDeps):
   }
 
   try {
-    if (req.method === "GET" && path === "/v1/models") return sendModels(req, res, deps);
+    if (req.method === "GET" && path === "/v1/models") return await sendModels(req, res, deps);
     if (req.method === "GET" && path === "/v1/status") return await sendStatus(res, deps);
     if (req.method !== "POST") throw new ProxyError(404, "not_found", "Not found.");
 
@@ -81,6 +83,9 @@ async function extra(kind: "compact" | "images", body: JsonObject, principal: st
   const fn = provider?.[kind];
   if (!provider || !fn) throw new ProxyError(kind === "compact" && !route ? 404 : 501, `${kind}_unavailable`, `No enabled provider supports ${kind}.`);
   if (deps.breaker.isOpen(provider.id)) throw new ProxyError(503, "provider_blocked", `Provider '${provider.id}' is paused after an account block signal.`);
+  if (!(await deps.readiness!.connected(provider))) {
+    throw new ProxyError(503, `${provider.id}_login_required`, `The ${provider.id} subscription is not logged in on this proxy.`);
+  }
   const controller = new AbortController();
   res.once("close", () => { if (!res.writableFinished) controller.abort(); });
   try {
@@ -93,8 +98,13 @@ async function extra(kind: "compact" | "images", body: JsonObject, principal: st
   }
 }
 
-function sendModels(req: IncomingMessage, res: ServerResponse, deps: AppDeps): void {
-  const routes = deps.registry.list().filter(r => deps.providers.has(r.provider) && !r.protocol);
+/** Only models whose subscription is connected (and not paused) are advertised. */
+async function sendModels(req: IncomingMessage, res: ServerResponse, deps: AppDeps): Promise<void> {
+  const usable = new Set<string>();
+  for (const [id, p] of deps.providers) {
+    if (!deps.breaker.isOpen(id) && await deps.readiness!.connected(p)) usable.add(id);
+  }
+  const routes = deps.registry.list().filter(r => usable.has(r.provider) && !r.protocol);
   if (req.headers["anthropic-version"]) {
     const data = routes.map(r => ({ type: "model", id: r.alias, display_name: r.alias, created_at: "2026-01-01T00:00:00Z" }));
     sendJson(res, 200, { data, has_more: false, first_id: data[0]?.id ?? null, last_id: data.at(-1)?.id ?? null });
@@ -106,7 +116,7 @@ function sendModels(req: IncomingMessage, res: ServerResponse, deps: AppDeps): v
 async function sendStatus(res: ServerResponse, deps: AppDeps): Promise<void> {
   const out: JsonObject = {};
   for (const [id, p] of deps.providers) {
-    out[id] = deps.breaker.isOpen(id) ? { state: "blocked", ...deps.breaker.info(id) } : await p.status().catch(() => ({ state: "error" }));
+    out[id] = deps.breaker.isOpen(id) ? { state: "blocked", ...deps.breaker.info(id) } : await deps.readiness!.status(p);
   }
   sendJson(res, 200, { providers: out });
 }

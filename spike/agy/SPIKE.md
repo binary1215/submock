@@ -1,6 +1,6 @@
 # agy (Gemini) spike — 실제 바이너리로 검증할 항목
 
-gemini provider(`server/src/providers/gemini/`)는 가짜 agy로만 테스트되었습니다. 아래 항목을 실제 `agy`로 확인한 뒤에만 운영에서 켭니다(`ENABLE_PROVIDERS=gemini`).
+gemini provider(`server/src/providers/gemini/`)는 가짜 agy로만 테스트되었습니다. 아래 항목을 실제 `agy`로 확인한 뒤에만 운영 계정으로 agy에 로그인합니다(로그인 전에는 프록시가 gemini 요청을 거부합니다).
 agy 출력 파싱은 `events.ts` 한 곳에 모여 있어, 필드 이름이 다르면 그 파일만 고치면 됩니다.
 
 ## 0. 안전 규칙
@@ -13,7 +13,7 @@ agy 출력 파싱은 `events.ts` 한 곳에 모여 있어, 필드 이름이 다�
 1. `docker compose build` (agy는 manifest + SHA-512 검증으로 설치되며, 빌드 로그에 버전이 남습니다)
 2. `docker compose run --rm -it router agy` → 전용 계정으로 로그인 (**사용자만 가능**)
 3. `docker compose run --rm router agy --version`, `agy models` → 버전과 모델 slug 기록, `registry/models.toml`과 대조
-4. `.env`에 `ENABLE_PROVIDERS=gemini` 추가 후 `docker compose up -d`, `GET /v1/status`로 `gemini` 상태 확인
+4. `docker compose up -d`, `GET /v1/status`로 `gemini` 상태 확인 (끄려면 `DISABLE_PROVIDERS=gemini`)
 
 ## 2. 체크리스트
 | ID | 확인할 것 | 실패 시 |

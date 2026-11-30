@@ -17,7 +17,7 @@ before(async () => {
 });
 after(() => server.close());
 beforeEach(() => {
-  for (const p of [claude, gpt]) { p.script = {}; p.received.length = 0; p.finished.length = 0; p.closed = 0; }
+  for (const p of [claude, gpt]) { p.script = {}; p.received.length = 0; p.finished.length = 0; p.closed = 0; p.authState = "ready"; }
 });
 
 test("rejects missing or wrong keys with protocol-shaped errors", async () => {
@@ -128,4 +128,22 @@ test("models list has OpenAI and Anthropic shapes and hides protocol-pinned lega
 test("health needs no key and reveals nothing", async () => {
   const body = await (await fetch(server.base + "/health")).json();
   assert.deepEqual(body, { status: "ok" });
+});
+
+test("a provider without a subscription login is refused locally and hidden from /v1/models", async () => {
+  claude.authState = "login_required";
+  const r = await server.post("/v1/messages", { model: "claude-x", messages: [] });
+  assert.equal(r.status, 503);
+  assert.equal((await r.json()).type, "error");
+  assert.equal(claude.received.length, 0, "upstream never touched");
+  const m = await (await fetch(server.base + "/v1/models", { headers: { authorization: `Bearer ${TEST_KEY}` } })).json();
+  assert.ok(!m.data.some((x: { owned_by: string }) => x.owned_by === "claude"));
+  const status = await (await fetch(server.base + "/v1/status", { headers: { authorization: `Bearer ${TEST_KEY}` } })).json();
+  assert.equal(status.providers.claude.state, "login_required");
+});
+
+test("an expired access token is not refused: the provider refreshes it itself", async () => {
+  claude.authState = "expired";
+  const r = await server.post("/v1/messages", { model: "claude-x", messages: [] });
+  assert.equal(r.status, 200);
 });

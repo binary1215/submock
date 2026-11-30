@@ -33,9 +33,9 @@ services:
       GROK_WIRE: ${GROK_WIRE:-responses}
       CHATGPT_OUTPUT_TOKEN_POLICY: ${CHATGPT_OUTPUT_TOKEN_POLICY:-omit}
       CHATGPT_LOGIN_BIND: 0.0.0.0
-      # gemini is disabled in registry/models.toml; enabling it accepts the risks in DESIGN.md §7
+      # every provider is on; one without a login is refused (gemini: logging in to agy is the opt-in, DESIGN.md §7)
       GEMINI_MANAGE_SETTINGS: ${GEMINI_MANAGE_SETTINGS:-true}
-      ENABLE_PROVIDERS: ${ENABLE_PROVIDERS:-}
+      DISABLE_PROVIDERS: ${DISABLE_PROVIDERS:-}
     ports:
       - "${LAN_BIND_IP:?Set the host LAN IP LiteLLM uses}:${ROUTER_PORT:-18080}:8080"
     volumes:

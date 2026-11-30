@@ -1,6 +1,8 @@
 # submock
 
-**One proxy** that lets any Anthropic-Messages or OpenAI-Responses client use personal **Claude, ChatGPT and Grok subscriptions**, plus **Gemini** through the official `agy` CLI (opt-in, unverified against the real binary yet).
+**One proxy** that lets any Anthropic-Messages or OpenAI-Responses client use personal **Claude, ChatGPT and Grok subscriptions**, plus **Gemini** through the official `agy` CLI (unverified against the real binary yet).
+
+Every provider is enabled: a provider is used once its subscription is logged in on the proxy. Until then its requests get `503 <provider>_login_required` without touching the upstream, and its models are hidden from `/v1/models`.
 
 ```text
 Claude Code ── /v1/messages ──┐                          ┌─ claude  : official Claude CLI (Agent SDK worker)   [messages]
@@ -38,7 +40,7 @@ docker compose up -d
 ```
 An existing GPTMock `auth.json` can be copied into the `router-data` volume under `chatgpt/`.
 
-**Gemini (opt-in).** Antigravity's terms forbid third-party software using the subscription and accounts have been suspended for it (DESIGN.md §7). If you accept that on a dedicated account: `docker compose run --rm -it router agy` (one interactive login), set `ENABLE_PROVIDERS=gemini`, and work through [spike/agy/SPIKE.md](spike/agy/SPIKE.md) first. The provider runs `agy` with every built-in tool denied (`GEMINI_MANAGE_SETTINGS=true` writes the policy), relays client tools through a local MCP broker, paces turns, and stops on 429 or `TOS_VIOLATION`.
+**Gemini (opt-in).** Antigravity's terms forbid third-party software using the subscription and accounts have been suspended for it (DESIGN.md §7). Logging in is the opt-in: only on a dedicated account, after working through [spike/agy/SPIKE.md](spike/agy/SPIKE.md), run `docker compose run --rm -it router agy` once. `DISABLE_PROVIDERS=gemini` switches it off entirely. The provider runs `agy` with every built-in tool denied (`GEMINI_MANAGE_SETTINGS=true` writes the policy), relays client tools through a local MCP broker, paces turns, and stops on 429 or `TOS_VIOLATION`.
 
 ## Develop
 ```sh

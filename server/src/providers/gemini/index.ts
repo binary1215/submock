@@ -32,6 +32,8 @@ import { parseRequest } from "./request.js";
 import { GeminiSessions, type AgyCommand } from "./sessions.js";
 import { defaultSettingsPath, policyStatus, writeManagedSettings, type PolicyCheck } from "./settings.js";
 
+
+const LOGIN_RECHECK_MS = 5 * 60_000;
 export interface GeminiOptions {
   agyBin: string;
   home: string;
@@ -78,7 +80,8 @@ export class GeminiProvider implements Provider {
   readonly protocol = "responses" as const;
   readonly sessions: GeminiSessions;
   private cooldownUntil = 0;
-  private loginRequired = false;
+  /** When agy last reported it is not logged in; requests are refused locally for a while, then re-tried once. */
+  private loginRequiredAt = 0;
   private version?: Promise<string | undefined>;
   private readonly now: () => number;
   private readonly cooldownFile: string;
@@ -106,7 +109,7 @@ export class GeminiProvider implements Provider {
       killGraceMs: options.killGraceMs ?? 3000,
       sweepIntervalMs: options.sweepIntervalMs ?? Math.min(30_000, Math.max(1000, options.sessionTtlSeconds * 500)),
       onFailure: kind => this.onFailure(kind),
-      onSuccess: () => { this.loginRequired = false; },
+      onSuccess: () => { this.loginRequiredAt = 0; },
       beforeTurn: () => this.checkCooldown(),
     });
   }
@@ -116,7 +119,7 @@ export class GeminiProvider implements Provider {
       this.cooldownUntil = this.now() + this.options.cooldownSeconds * 1000;
       try { writeFileSync(this.cooldownFile, JSON.stringify({ until: this.cooldownUntil }), { mode: 0o600 }); } catch { /* in-memory still applies */ }
       console.error(JSON.stringify({ level: "warn", event: "gemini_cooldown", until: new Date(this.cooldownUntil).toISOString() }));
-    } else if (kind === "login") this.loginRequired = true;
+    } else if (kind === "login") this.loginRequiredAt = this.now();
     return failureError(kind, kind === "rate_limited" ? this.options.cooldownSeconds : undefined);
   }
 
@@ -152,7 +155,10 @@ export class GeminiProvider implements Provider {
     if (!policy.ok) return { state: "error", detail: `agy permission policy not in place: ${policy.problems.join("; ")}` };
     const left = this.cooldownUntil - this.now();
     if (left > 0) return { state: "error", detail: `Cooling down after a rate limit until ${new Date(this.cooldownUntil).toISOString()}.` };
-    if (this.loginRequired) return { state: "login_required", detail: "agy reported that it is not logged in." };
+    // Re-check after LOGIN_RECHECK_MS so a later `agy` login is picked up without a restart.
+    if (this.loginRequiredAt && this.now() - this.loginRequiredAt < LOGIN_RECHECK_MS) {
+      return { state: "login_required", detail: "agy reported that it is not logged in." };
+    }
     return { state: "ready", detail: version ? `agy ${version}` : "agy found" };
   }
 

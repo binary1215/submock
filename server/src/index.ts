@@ -7,7 +7,7 @@ import { loadRegistry } from "./registry.js";
 import { StateCodec } from "./state.js";
 
 const config = loadConfig();
-const registry = loadRegistry(config.registryPath, Object.fromEntries(config.enableProviders.map(id => [id, true])));
+const registry = loadRegistry(config.registryPath, Object.fromEntries(config.disableProviders.map(id => [id, false])));
 const providers = await createProviders(registry.enabledProviders, config);
 const app = createApp({
   registry,

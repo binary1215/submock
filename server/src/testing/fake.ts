@@ -3,8 +3,9 @@ import { createApp } from "../app.js";
 import { KeyRing } from "../auth.js";
 import { Breaker } from "../breaker.js";
 import type { Registry, ModelRoute } from "../registry.js";
+import { Readiness } from "../readiness.js";
 import { StateCodec } from "../state.js";
-import { ProxyError, type CallContext, type JsonObject, type Protocol, type Provider, type ProviderCall } from "../types.js";
+import { ProxyError, type AuthStatus, type CallContext, type JsonObject, type Protocol, type Provider, type ProviderCall } from "../types.js";
 
 export const TEST_KEY = "test-key-123";
 export const TEST_STATE_KEY = Buffer.alloc(32, 7).toString("base64");
@@ -45,10 +46,11 @@ export class FakeProvider implements Provider {
   readonly finished: Array<{ ok: boolean }> = [];
   closed = 0;
   script: FakeScript = {};
+  authState: AuthStatus["state"] = "ready";
 
   constructor(readonly id: string, readonly protocol: Protocol) {}
 
-  async status() { return { state: "ready" as const }; }
+  async status(): Promise<AuthStatus> { return { state: this.authState }; }
 
   async open(body: JsonObject, ctx: CallContext): Promise<ProviderCall> {
     this.received.push(body);
@@ -80,6 +82,7 @@ export async function startTestServer(providers: Provider[], routes: ModelRoute[
     breaker,
     state: new StateCodec(TEST_STATE_KEY, 3600),
     timeoutMs: 10_000,
+    readiness: new Readiness(0), // no caching: tests flip provider auth state between requests
   });
   await new Promise<void>(resolve => app.listen(0, "127.0.0.1", resolve));
   const base = `http://127.0.0.1:${(app.address() as AddressInfo).port}`;

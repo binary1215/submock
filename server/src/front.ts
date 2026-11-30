@@ -7,6 +7,7 @@ import { translatorFor } from "./translate/index.js";
 import { ProxyError, type JsonObject, type Protocol, type Provider, type ProviderCall, type StateSealer } from "./types.js";
 import { logRequest, usageOf } from "./usage.js";
 import type { Registry } from "./registry.js";
+import type { Readiness } from "./readiness.js";
 
 export interface FrontDeps {
   registry: Registry;
@@ -14,6 +15,8 @@ export interface FrontDeps {
   breaker: Breaker;
   state: StateSealer;
   timeoutMs: number;
+  /** Subscription-login gate; createApp always provides one. */
+  readiness?: Readiness;
 }
 
 /** Error body in the client's protocol. */
@@ -70,6 +73,13 @@ export async function serveTurn(front: Protocol, body: JsonObject, principal: st
   if (deps.breaker.isOpen(provider.id)) {
     sendJson(res, 503, errorBody(front, 503, "provider_blocked", `Provider '${provider.id}' is paused after an account block signal.`));
     logRequest({ ...log, status: 503, outcome: "error", ms: Date.now() - started, usage: {}, code: "provider_blocked" });
+    return;
+  }
+
+  if (deps.readiness && !(await deps.readiness.connected(provider))) {
+    const code = `${provider.id}_login_required`;
+    sendJson(res, 503, errorBody(front, 503, code, `The ${provider.id} subscription is not logged in on this proxy.`));
+    logRequest({ ...log, status: 503, outcome: "error", ms: Date.now() - started, usage: {}, code });
     return;
   }
 
