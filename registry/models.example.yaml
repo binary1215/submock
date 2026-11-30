@@ -1,0 +1,70 @@
+# 단일 모델 레지스트리 초안. gateway/generate.py가 이 파일로 LiteLLM model_list를 생성합니다.
+# 비용 필드는 비워 둡니다(구독 요금제). 모델 목록은 각 provider에서 실제로 확인한 뒤 확정합니다.
+
+providers:
+  claude:
+    enabled: true
+    base_url: http://claude:3456          # 내부 Docker 네트워크
+    key_env: CLAUDE_PROXY_API_KEY          # LiteLLM 환경변수 이름 (값은 커밋하지 않음)
+  chatgpt:
+    enabled: true
+    base_url: http://chatgpt:8000/v1
+    key_env: GPTMOCK_API_KEY
+  gemini:
+    enabled: false                         # opt-in: 계정 정지 위험 (DESIGN.md 7절)
+    base_url: http://gemini:8080/v1
+    key_env: AGY_BRIDGE_API_KEY
+  grok:
+    enabled: true
+    litellm_native: xai_oauth              # api_base 없음. LiteLLM이 api.x.ai로 직접 호출
+
+models:
+  # --- Claude: API 형식별 alias를 기존 이름 그대로 유지 ---
+  - id: claude-opus-5-5
+    provider: claude
+    endpoints:
+      messages:  { alias: claude-opus-5-5-claude }   # anthropic/claude-opus-5-5, api_base=base_url
+      responses: { alias: claude-opus-5-5-codex }    # openai/claude-opus-5-5, api_base=base_url+/v1, mode: responses
+  - id: claude-sonnet-5-5
+    provider: claude
+    endpoints:
+      messages:  { alias: claude-sonnet-5-5-claude }
+      responses: { alias: claude-sonnet-5-5-codex }
+  - id: claude-haiku-5-5
+    provider: claude
+    endpoints:
+      messages:  { alias: claude-haiku-5-5-claude }
+      responses: { alias: claude-haiku-5-5-codex }
+  - id: claude-fable-5-2
+    provider: claude
+    endpoints:
+      messages:  { alias: claude-fable-5-2-claude }
+      responses: { alias: claude-fable-5-2-codex }
+
+  # --- ChatGPT: 운영 중인 alias를 확인해 채웁니다 ---
+  - id: gpt-6.2-sol
+    provider: chatgpt
+    endpoints:
+      chat:      { alias: gpt-6.2-sol }
+      responses: { alias: gpt-6.2-sol-responses }
+  - id: gpt-6.1-sol
+    provider: chatgpt
+    endpoints:
+      chat:      { alias: gpt-6.1-sol }
+      responses: { alias: gpt-6.1-sol-responses }
+
+  # --- Gemini (agy-bridge): 모델 ID는 spike에서 확인 ---
+  - id: TBD-gemini-pro
+    provider: gemini
+    endpoints:
+      chat: { alias: gemini-pro-agy }
+
+  # --- Grok: 2026-10-19 조사 목록 기준. 재확인 필요 ---
+  - id: grok-4.7
+    provider: grok
+    endpoints:
+      chat: { alias: grok-4.7 }
+  - id: grok-build-0.1
+    provider: grok
+    endpoints:
+      chat: { alias: grok-build-0.1 }

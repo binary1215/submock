@@ -1,0 +1,8 @@
+# secrets & runtime state
+.env
+*.env.local
+**/state/
+**/results/
+spike/**/.venv/
+__pycache__/
+node_modules/
