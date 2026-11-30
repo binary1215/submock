@@ -10,7 +10,9 @@ import type { JsonObject } from "../../types.js";
 export const jwt = (claims: JsonObject): string =>
   `${Buffer.from('{"alg":"none"}').toString("base64url")}.${Buffer.from(JSON.stringify(claims)).toString("base64url")}.sig`;
 
-export const accessToken = (tag: string, expSeconds = Math.floor(Date.now() / 1000) + 3600) => jwt({ exp: expSeconds, tag });
+// Fixed once per test run: building the same tag twice must give the same token, even across a second boundary.
+const DEFAULT_EXP = Math.floor(Date.now() / 1000) + 3600;
+export const accessToken = (tag: string, expSeconds = DEFAULT_EXP) => jwt({ exp: expSeconds, tag });
 export const idToken = (accountId = "acct_123") => jwt({ "https://api.openai.com/auth": { chatgpt_account_id: accountId } });
 
 export interface Seen { path: string; headers: IncomingMessage["headers"]; body: string; json?: JsonObject }

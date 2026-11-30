@@ -24,7 +24,7 @@ kind = "litellm_xai_oauth"                     # 프록시 없음. LiteLLM이 ap
 
 [providers.gemini]
 enabled = false                                # opt-in: DESIGN.md 5.3, 7절 (약관 6조, 정지 위험)
-kind = "agy_bridge"
+kind = "agy_bridge"                             # 단일 프록시: server/src/providers/gemini (agy CLI 구동)
 base_url = "http://YOUR_AGY_BRIDGE_HOST:18080"
 api_key = "os.environ/AGY_BRIDGE_API_KEY"
 
@@ -160,3 +160,35 @@ provider = "grok"
 id = "grok-4.20-multi-agent-0309"
 provider = "grok"
 mode = "responses"
+
+# ---------------------------------------------------------------- Gemini (agy CLI, 기본 비활성)
+# agy 모델 slug는 effort를 이름에 포함합니다. 2026-11 문서 기준이며 `agy models`로 재확인이 필요합니다.
+# 3.8 Flash/Argon은 2026-11-30 제거 예정으로 문서에 표시되어 제외했습니다.
+
+[[models]]
+id = "gemini-4-neon-high"
+provider = "gemini"
+
+[[models]]
+id = "gemini-4-neon-medium"
+provider = "gemini"
+
+[[models]]
+id = "gemini-4-neon-low"
+provider = "gemini"
+
+[[models]]
+id = "gemini-4-hydrogen-high"
+provider = "gemini"
+
+[[models]]
+id = "gemini-4-hydrogen-medium"
+provider = "gemini"
+
+[[models]]
+id = "gemini-4-carbon-high"
+provider = "gemini"
+
+[[models]]
+id = "gemini-4-carbon-medium"
+provider = "gemini"
