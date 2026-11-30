@@ -8,7 +8,7 @@ import type { Provider } from "../types.js";
 const factories: Record<string, () => Promise<{ create(config: Config): Provider | Promise<Provider> }>> = {
   // claude:  () => import("./claude/index.js"),
   chatgpt: () => import("./chatgpt/index.js"),
-  // grok:    () => import("./grok/index.js"),
+  grok: () => import("./grok/index.js"),
 };
 
 export async function createProviders(enabled: Set<string>, config: Config): Promise<Map<string, Provider>> {
