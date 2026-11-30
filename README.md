@@ -28,7 +28,17 @@ LiteLLM ───────────────────────┘
 | `GET /v1/status` | per-provider credential readiness (authenticated) |
 | `GET /health` | liveness only |
 
-Auth: `Authorization: Bearer <key>` or `x-api-key: <key>` from `PROXY_API_KEYS`. Models come from [`registry/models.toml`](registry/models.toml); legacy `<id>-claude` / `<id>-codex` / `<id>-fast` aliases still route.
+Auth: `Authorization: Bearer <key>` or `x-api-key: <key>` from `PROXY_API_KEYS`. Models come from [`registry/models.toml`](registry/models.toml).
+
+**Model names** — the suffix names the client protocol, for every provider:
+
+| Name | Client | LiteLLM deployment |
+|---|---|---|
+| `<id>-claude` | Anthropic Messages (Claude Code, …) | `anthropic/<id>`, proxy root |
+| `<id>-openai` | OpenAI Responses (Codex, OpenCode, …) | `openai/<id>`, proxy `/v1`, `mode: responses` |
+| `<id>` | direct to the proxy, either endpoint | — |
+
+e.g. `gpt-6.2-sol-claude` = GPT in Claude Code, `claude-opus-5-5-openai` = Claude in Codex. Fast variants follow the same rule (`gpt-6.2-sol-fast-openai`). Claude's old `<id>-codex` still routes on the proxy but is not generated for LiteLLM. `python gateway/generate.py --hosts registry/hosts.local.toml --out -` prints the LiteLLM model list.
 
 ## Run
 ```sh
@@ -49,7 +59,7 @@ cd server/worker/claude && npm ci && npm test         # Claude CLI worker
 ```
 Layout: `server/src/{front,app,registry,state,sse,breaker}.ts` core · `server/src/translate/` protocol translators · `server/src/providers/{claude,chatgpt,grok,gemini}/` drivers · `server/worker/claude/` Agent SDK worker.
 
-`providers/claude` and `providers/chatgpt` are the original claudemock / GPTMock trees (git subtree) kept as reference until the cut-over is verified; `gateway/` generates a LiteLLM model list for the old multi-proxy layout and will be updated for the single proxy.
+`providers/claude` and `providers/chatgpt` are the original claudemock / GPTMock trees (git subtree) kept as reference until the cut-over is verified.
 
 ## Policy
 Using subscription logins behind a proxy can conflict with provider terms and risks account suspension. See [DESIGN.md](DESIGN.md) §7.

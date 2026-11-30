@@ -61,8 +61,12 @@ id = "gem"
 provider = "gemini"
 `);
   const r = loadRegistry(file);
-  assert.deepEqual([...r.routes.keys()].sort(), ["claude-a", "claude-a-claude", "claude-a-codex", "gpt-a", "gpt-a-fast"]);
-  assert.equal(r.routes.get("gpt-a-fast")!.model, "gpt-a-fast");
+  assert.deepEqual([...r.routes.keys()].sort(), [
+    "claude-a", "claude-a-claude", "claude-a-codex", "claude-a-openai",
+    "gpt-a", "gpt-a-claude", "gpt-a-fast", "gpt-a-fast-claude", "gpt-a-fast-openai", "gpt-a-openai",
+  ]);
+  assert.equal(r.routes.get("gpt-a-fast-openai")!.model, "gpt-a-fast");
+  assert.equal(r.routes.get("gpt-a-claude")!.protocol, "messages");
   assert.equal(r.routes.get("claude-a-codex")!.protocol, "responses");
   assert.ok(!r.enabledProviders.has("gemini"));
   assert.ok(loadRegistry(file, { gemini: true }).routes.has("gem"));
@@ -73,6 +77,7 @@ test("the committed registry loads", () => {
   assert.ok(r.routes.has("claude-opus-5-5"));
   assert.ok(r.routes.has("gpt-6.2-sol"));
   assert.ok(r.routes.has("grok-4.7"));
+  assert.ok(r.routes.has("grok-4.7-claude") && r.routes.has("gpt-6.2-sol-fast-openai"));
 });
 
 test("block signals cover known suspension texts and ignore ordinary errors", () => {

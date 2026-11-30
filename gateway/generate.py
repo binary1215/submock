@@ -1,12 +1,15 @@
-"""registry/models.toml -> LiteLLM model_list YAML.
+"""registry/models.toml -> LiteLLM model_list YAML for the single submock proxy.
 
-    python gateway/generate.py                 # gateway/litellm.models.yaml 갱신
-    python gateway/generate.py --check         # 생성 결과가 커밋된 파일과 다르면 exit 1
-    python gateway/generate.py --hosts registry/hosts.local.toml --out -   # 실제 주소로 stdout 출력
+    python gateway/generate.py                 # update gateway/litellm.models.yaml
+    python gateway/generate.py --check         # exit 1 if the committed file is out of date
+    python gateway/generate.py --hosts registry/hosts.local.toml --out -   # real address, stdout
 
-표준 라이브러리만 사용합니다(tomllib, 직접 만든 YAML 출력). 출력은 LiteLLM config의
-model_list 조각이며, 기존 설정에 병합해서 씁니다. 운영 LiteLLM은 모델을 DB에 등록해 두고
-있으므로, 이 파일을 그대로 적용하기 전에 /model/info와 대조합니다(DESIGN.md P6).
+Every enabled model gets two LiteLLM deployments pointing at the same proxy:
+    <id>-claude  anthropic/<id>  api_base = proxy root   (Anthropic Messages clients)
+    <id>-openai  openai/<id>     api_base = proxy /v1    (OpenAI Responses clients, mode: responses)
+`fast = true` adds the same pair for <id>-fast. Standard library only (tomllib + a tiny YAML emitter).
+The output is a model_list fragment to merge into an existing LiteLLM config; the production
+LiteLLM keeps models in its DB, so compare with /model/info before applying.
 """
 
 from __future__ import annotations
@@ -26,6 +29,9 @@ HEADER = (
     "# Merge into the LiteLLM config's model_list; keep unrelated models.\n"
 )
 
+SUFFIX_MESSAGES = "-claude"
+SUFFIX_RESPONSES = "-openai"
+
 
 class RegistryError(ValueError):
     pass
@@ -35,18 +41,27 @@ def load(registry: Path, hosts: Path | None = None) -> dict[str, Any]:
     data = tomllib.loads(registry.read_text(encoding="utf-8"))
     if hosts is not None:
         override = tomllib.loads(hosts.read_text(encoding="utf-8"))
-        for name, fields in override.get("providers", {}).items():
-            if name not in data.get("providers", {}):
-                raise RegistryError(f"hosts override names unknown provider {name!r}")
-            data["providers"][name].update(fields)
+        for section, fields in override.items():
+            if section == "proxy":
+                data.setdefault("proxy", {}).update(fields)
+            elif section == "providers":
+                for name, pfields in fields.items():
+                    if name not in data.get("providers", {}):
+                        raise RegistryError(f"hosts override names unknown provider {name!r}")
+                    data["providers"][name].update(pfields)
+            else:
+                raise RegistryError(f"hosts override has unknown section {section!r}")
     return data
 
 
-def _v1(base: str) -> str:
-    return base.rstrip("/") + "/v1"
-
-
 def deployments(data: dict[str, Any]) -> list[dict[str, Any]]:
+    proxy = data.get("proxy") or {}
+    base = str(proxy.get("base_url", "")).rstrip("/")
+    api_key = proxy.get("api_key")
+    if not base or not api_key:
+        raise RegistryError("[proxy] needs base_url and api_key")
+    if not str(api_key).startswith("os.environ/"):
+        raise RegistryError("[proxy].api_key must reference an environment variable (os.environ/...)")
     providers: dict[str, dict[str, Any]] = data.get("providers", {})
     out: list[dict[str, Any]] = []
     seen: set[str] = set()
@@ -59,53 +74,22 @@ def deployments(data: dict[str, Any]) -> list[dict[str, Any]]:
         out.append(entry)
 
     for model in data.get("models", []):
-        mid = model["id"]
-        pname = model["provider"]
+        mid, pname = model["id"], model["provider"]
         if pname not in providers:
             raise RegistryError(f"{mid}: unknown provider {pname!r}")
-        prov = providers[pname]
-        if not prov.get("enabled", True) or not model.get("enabled", True):
+        if not providers[pname].get("enabled", True) or not model.get("enabled", True):
             continue
-        kind = prov["kind"]
-
-        if kind == "claudemock":
-            for ep in model.get("endpoints", ["messages", "responses"]):
-                if ep == "messages":
-                    add({"model_name": f"{mid}-claude",
-                         "litellm_params": {"model": f"anthropic/{mid}", "api_base": prov["base_url"].rstrip("/"),
-                                            "api_key": prov["api_key"]}})
-                elif ep == "responses":
-                    add({"model_name": f"{mid}-codex",
-                         "litellm_params": {"model": f"openai/{mid}", "api_base": _v1(prov["base_url"]),
-                                            "api_key": prov["api_key"]},
-                         "model_info": {"mode": "responses", "supported_endpoints": ["/v1/responses"]}})
-                else:
-                    raise RegistryError(f"{mid}: unknown claude endpoint {ep!r}")
-
-        elif kind in ("gptmock", "agy_bridge"):
-            info: dict[str, Any] = {"mode": "chat",
-                                    "supported_endpoints": ["/v1/chat/completions", "/v1/responses"],
-                                    "supports_function_calling": True,
-                                    "supports_native_streaming": True}
-            effort = model.get("effort")
-            if effort:
-                info["supports_reasoning"] = True
-                info["reasoning_effort_levels"] = list(effort)
-            variants = [mid] + ([f"{mid}-fast"] if model.get("fast") else [])
-            for alias in variants:
-                params: dict[str, Any] = {"model": f"openai/{alias}", "api_base": _v1(prov["base_url"]),
-                                          "api_key": prov["api_key"]}
-                if effort:
-                    params["allowed_openai_params"] = ["reasoning_effort"]
-                add({"model_name": alias, "litellm_params": params, "model_info": dict(info)})
-
-        elif kind == "litellm_xai_oauth":
-            add({"model_name": mid,
-                 "litellm_params": {"model": f"xai/{mid}", "use_xai_oauth": True},
-                 "model_info": {"mode": model.get("mode", "chat"), "supports_function_calling": True}})
-
-        else:
-            raise RegistryError(f"{pname}: unknown provider kind {kind!r}")
+        info: dict[str, Any] = {"supports_function_calling": True}
+        if model.get("effort"):
+            info["supports_reasoning"] = True
+            info["reasoning_effort_levels"] = list(model["effort"])
+        for upstream in [mid] + ([f"{mid}-fast"] if model.get("fast") else []):
+            add({"model_name": upstream + SUFFIX_MESSAGES,
+                 "litellm_params": {"model": f"anthropic/{upstream}", "api_base": base, "api_key": api_key},
+                 "model_info": {**info, "supported_endpoints": ["/v1/messages"]}})
+            add({"model_name": upstream + SUFFIX_RESPONSES,
+                 "litellm_params": {"model": f"openai/{upstream}", "api_base": base + "/v1", "api_key": api_key},
+                 "model_info": {**info, "mode": "responses", "supported_endpoints": ["/v1/responses"]}})
     return out
 
 
@@ -137,8 +121,7 @@ def _emit(value: Any, indent: int, lines: list[str]) -> None:
         for item in value:
             sub: list[str] = []
             _emit(item, indent + 1, sub)
-            first = sub[0].lstrip()
-            lines.append(f"{pad}- {first}")
+            lines.append(f"{pad}- {sub[0].lstrip()}")
             lines.extend(sub[1:])
     else:
         lines.append(f"{pad}{_scalar(value)}")

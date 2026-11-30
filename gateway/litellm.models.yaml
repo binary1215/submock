@@ -4,438 +4,743 @@ model_list:
   - model_name: "claude-opus-5-5-claude"
     litellm_params:
       model: "anthropic/claude-opus-5-5"
-      api_base: "http://YOUR_PROXY_HOST:13456"
-      api_key: "os.environ/CLAUDE_PROXY_API_KEY"
-  - model_name: "claude-opus-5-5-codex"
+      api_base: "http://YOUR_PROXY_HOST:18080"
+      api_key: "os.environ/SUBMOCK_API_KEY"
+    model_info:
+      supports_function_calling: true
+      supported_endpoints: ["/v1/messages"]
+  - model_name: "claude-opus-5-5-openai"
     litellm_params:
       model: "openai/claude-opus-5-5"
-      api_base: "http://YOUR_PROXY_HOST:13456/v1"
-      api_key: "os.environ/CLAUDE_PROXY_API_KEY"
+      api_base: "http://YOUR_PROXY_HOST:18080/v1"
+      api_key: "os.environ/SUBMOCK_API_KEY"
     model_info:
+      supports_function_calling: true
       mode: "responses"
       supported_endpoints: ["/v1/responses"]
   - model_name: "claude-sonnet-5-5-claude"
     litellm_params:
       model: "anthropic/claude-sonnet-5-5"
-      api_base: "http://YOUR_PROXY_HOST:13456"
-      api_key: "os.environ/CLAUDE_PROXY_API_KEY"
-  - model_name: "claude-sonnet-5-5-codex"
+      api_base: "http://YOUR_PROXY_HOST:18080"
+      api_key: "os.environ/SUBMOCK_API_KEY"
+    model_info:
+      supports_function_calling: true
+      supported_endpoints: ["/v1/messages"]
+  - model_name: "claude-sonnet-5-5-openai"
     litellm_params:
       model: "openai/claude-sonnet-5-5"
-      api_base: "http://YOUR_PROXY_HOST:13456/v1"
-      api_key: "os.environ/CLAUDE_PROXY_API_KEY"
+      api_base: "http://YOUR_PROXY_HOST:18080/v1"
+      api_key: "os.environ/SUBMOCK_API_KEY"
     model_info:
+      supports_function_calling: true
       mode: "responses"
       supported_endpoints: ["/v1/responses"]
   - model_name: "claude-haiku-5-5-claude"
     litellm_params:
       model: "anthropic/claude-haiku-5-5"
-      api_base: "http://YOUR_PROXY_HOST:13456"
-      api_key: "os.environ/CLAUDE_PROXY_API_KEY"
-  - model_name: "claude-haiku-5-5-codex"
+      api_base: "http://YOUR_PROXY_HOST:18080"
+      api_key: "os.environ/SUBMOCK_API_KEY"
+    model_info:
+      supports_function_calling: true
+      supported_endpoints: ["/v1/messages"]
+  - model_name: "claude-haiku-5-5-openai"
     litellm_params:
       model: "openai/claude-haiku-5-5"
-      api_base: "http://YOUR_PROXY_HOST:13456/v1"
-      api_key: "os.environ/CLAUDE_PROXY_API_KEY"
+      api_base: "http://YOUR_PROXY_HOST:18080/v1"
+      api_key: "os.environ/SUBMOCK_API_KEY"
     model_info:
+      supports_function_calling: true
       mode: "responses"
       supported_endpoints: ["/v1/responses"]
   - model_name: "claude-fable-5-2-claude"
     litellm_params:
       model: "anthropic/claude-fable-5-2"
-      api_base: "http://YOUR_PROXY_HOST:13456"
-      api_key: "os.environ/CLAUDE_PROXY_API_KEY"
-  - model_name: "claude-fable-5-2-codex"
+      api_base: "http://YOUR_PROXY_HOST:18080"
+      api_key: "os.environ/SUBMOCK_API_KEY"
+    model_info:
+      supports_function_calling: true
+      supported_endpoints: ["/v1/messages"]
+  - model_name: "claude-fable-5-2-openai"
     litellm_params:
       model: "openai/claude-fable-5-2"
-      api_base: "http://YOUR_PROXY_HOST:13456/v1"
-      api_key: "os.environ/CLAUDE_PROXY_API_KEY"
+      api_base: "http://YOUR_PROXY_HOST:18080/v1"
+      api_key: "os.environ/SUBMOCK_API_KEY"
     model_info:
+      supports_function_calling: true
       mode: "responses"
       supported_endpoints: ["/v1/responses"]
-  - model_name: "gpt-6.2-sol"
+  - model_name: "gpt-6.2-sol-claude"
+    litellm_params:
+      model: "anthropic/gpt-6.2-sol"
+      api_base: "http://YOUR_PROXY_HOST:18080"
+      api_key: "os.environ/SUBMOCK_API_KEY"
+    model_info:
+      supports_function_calling: true
+      supports_reasoning: true
+      reasoning_effort_levels: ["max", "xhigh", "high", "medium", "low"]
+      supported_endpoints: ["/v1/messages"]
+  - model_name: "gpt-6.2-sol-openai"
     litellm_params:
       model: "openai/gpt-6.2-sol"
-      api_base: "http://YOUR_PROXY_HOST:18000/v1"
-      api_key: "os.environ/GPTMOCK_API_KEY"
-      allowed_openai_params: ["reasoning_effort"]
+      api_base: "http://YOUR_PROXY_HOST:18080/v1"
+      api_key: "os.environ/SUBMOCK_API_KEY"
     model_info:
-      mode: "chat"
-      supported_endpoints: ["/v1/chat/completions", "/v1/responses"]
       supports_function_calling: true
-      supports_native_streaming: true
       supports_reasoning: true
       reasoning_effort_levels: ["max", "xhigh", "high", "medium", "low"]
-  - model_name: "gpt-6.2-sol-fast"
+      mode: "responses"
+      supported_endpoints: ["/v1/responses"]
+  - model_name: "gpt-6.2-sol-fast-claude"
+    litellm_params:
+      model: "anthropic/gpt-6.2-sol-fast"
+      api_base: "http://YOUR_PROXY_HOST:18080"
+      api_key: "os.environ/SUBMOCK_API_KEY"
+    model_info:
+      supports_function_calling: true
+      supports_reasoning: true
+      reasoning_effort_levels: ["max", "xhigh", "high", "medium", "low"]
+      supported_endpoints: ["/v1/messages"]
+  - model_name: "gpt-6.2-sol-fast-openai"
     litellm_params:
       model: "openai/gpt-6.2-sol-fast"
-      api_base: "http://YOUR_PROXY_HOST:18000/v1"
-      api_key: "os.environ/GPTMOCK_API_KEY"
-      allowed_openai_params: ["reasoning_effort"]
+      api_base: "http://YOUR_PROXY_HOST:18080/v1"
+      api_key: "os.environ/SUBMOCK_API_KEY"
     model_info:
-      mode: "chat"
-      supported_endpoints: ["/v1/chat/completions", "/v1/responses"]
       supports_function_calling: true
-      supports_native_streaming: true
       supports_reasoning: true
       reasoning_effort_levels: ["max", "xhigh", "high", "medium", "low"]
-  - model_name: "gpt-6.2-astra"
+      mode: "responses"
+      supported_endpoints: ["/v1/responses"]
+  - model_name: "gpt-6.2-astra-claude"
+    litellm_params:
+      model: "anthropic/gpt-6.2-astra"
+      api_base: "http://YOUR_PROXY_HOST:18080"
+      api_key: "os.environ/SUBMOCK_API_KEY"
+    model_info:
+      supports_function_calling: true
+      supports_reasoning: true
+      reasoning_effort_levels: ["max", "xhigh", "high", "medium", "low"]
+      supported_endpoints: ["/v1/messages"]
+  - model_name: "gpt-6.2-astra-openai"
     litellm_params:
       model: "openai/gpt-6.2-astra"
-      api_base: "http://YOUR_PROXY_HOST:18000/v1"
-      api_key: "os.environ/GPTMOCK_API_KEY"
-      allowed_openai_params: ["reasoning_effort"]
+      api_base: "http://YOUR_PROXY_HOST:18080/v1"
+      api_key: "os.environ/SUBMOCK_API_KEY"
     model_info:
-      mode: "chat"
-      supported_endpoints: ["/v1/chat/completions", "/v1/responses"]
       supports_function_calling: true
-      supports_native_streaming: true
       supports_reasoning: true
       reasoning_effort_levels: ["max", "xhigh", "high", "medium", "low"]
-  - model_name: "gpt-6.2-astra-fast"
+      mode: "responses"
+      supported_endpoints: ["/v1/responses"]
+  - model_name: "gpt-6.2-astra-fast-claude"
+    litellm_params:
+      model: "anthropic/gpt-6.2-astra-fast"
+      api_base: "http://YOUR_PROXY_HOST:18080"
+      api_key: "os.environ/SUBMOCK_API_KEY"
+    model_info:
+      supports_function_calling: true
+      supports_reasoning: true
+      reasoning_effort_levels: ["max", "xhigh", "high", "medium", "low"]
+      supported_endpoints: ["/v1/messages"]
+  - model_name: "gpt-6.2-astra-fast-openai"
     litellm_params:
       model: "openai/gpt-6.2-astra-fast"
-      api_base: "http://YOUR_PROXY_HOST:18000/v1"
-      api_key: "os.environ/GPTMOCK_API_KEY"
-      allowed_openai_params: ["reasoning_effort"]
+      api_base: "http://YOUR_PROXY_HOST:18080/v1"
+      api_key: "os.environ/SUBMOCK_API_KEY"
     model_info:
-      mode: "chat"
-      supported_endpoints: ["/v1/chat/completions", "/v1/responses"]
       supports_function_calling: true
-      supports_native_streaming: true
       supports_reasoning: true
       reasoning_effort_levels: ["max", "xhigh", "high", "medium", "low"]
-  - model_name: "gpt-6.1-sol"
+      mode: "responses"
+      supported_endpoints: ["/v1/responses"]
+  - model_name: "gpt-6.1-sol-claude"
+    litellm_params:
+      model: "anthropic/gpt-6.1-sol"
+      api_base: "http://YOUR_PROXY_HOST:18080"
+      api_key: "os.environ/SUBMOCK_API_KEY"
+    model_info:
+      supports_function_calling: true
+      supports_reasoning: true
+      reasoning_effort_levels: ["max", "xhigh", "high", "medium", "low"]
+      supported_endpoints: ["/v1/messages"]
+  - model_name: "gpt-6.1-sol-openai"
     litellm_params:
       model: "openai/gpt-6.1-sol"
-      api_base: "http://YOUR_PROXY_HOST:18000/v1"
-      api_key: "os.environ/GPTMOCK_API_KEY"
-      allowed_openai_params: ["reasoning_effort"]
+      api_base: "http://YOUR_PROXY_HOST:18080/v1"
+      api_key: "os.environ/SUBMOCK_API_KEY"
     model_info:
-      mode: "chat"
-      supported_endpoints: ["/v1/chat/completions", "/v1/responses"]
       supports_function_calling: true
-      supports_native_streaming: true
       supports_reasoning: true
       reasoning_effort_levels: ["max", "xhigh", "high", "medium", "low"]
-  - model_name: "gpt-6.1-sol-fast"
+      mode: "responses"
+      supported_endpoints: ["/v1/responses"]
+  - model_name: "gpt-6.1-sol-fast-claude"
+    litellm_params:
+      model: "anthropic/gpt-6.1-sol-fast"
+      api_base: "http://YOUR_PROXY_HOST:18080"
+      api_key: "os.environ/SUBMOCK_API_KEY"
+    model_info:
+      supports_function_calling: true
+      supports_reasoning: true
+      reasoning_effort_levels: ["max", "xhigh", "high", "medium", "low"]
+      supported_endpoints: ["/v1/messages"]
+  - model_name: "gpt-6.1-sol-fast-openai"
     litellm_params:
       model: "openai/gpt-6.1-sol-fast"
-      api_base: "http://YOUR_PROXY_HOST:18000/v1"
-      api_key: "os.environ/GPTMOCK_API_KEY"
-      allowed_openai_params: ["reasoning_effort"]
+      api_base: "http://YOUR_PROXY_HOST:18080/v1"
+      api_key: "os.environ/SUBMOCK_API_KEY"
     model_info:
-      mode: "chat"
-      supported_endpoints: ["/v1/chat/completions", "/v1/responses"]
       supports_function_calling: true
-      supports_native_streaming: true
       supports_reasoning: true
       reasoning_effort_levels: ["max", "xhigh", "high", "medium", "low"]
-  - model_name: "gpt-6.1-terra"
+      mode: "responses"
+      supported_endpoints: ["/v1/responses"]
+  - model_name: "gpt-6.1-terra-claude"
+    litellm_params:
+      model: "anthropic/gpt-6.1-terra"
+      api_base: "http://YOUR_PROXY_HOST:18080"
+      api_key: "os.environ/SUBMOCK_API_KEY"
+    model_info:
+      supports_function_calling: true
+      supports_reasoning: true
+      reasoning_effort_levels: ["max", "xhigh", "high", "medium", "low", "none"]
+      supported_endpoints: ["/v1/messages"]
+  - model_name: "gpt-6.1-terra-openai"
     litellm_params:
       model: "openai/gpt-6.1-terra"
-      api_base: "http://YOUR_PROXY_HOST:18000/v1"
-      api_key: "os.environ/GPTMOCK_API_KEY"
-      allowed_openai_params: ["reasoning_effort"]
+      api_base: "http://YOUR_PROXY_HOST:18080/v1"
+      api_key: "os.environ/SUBMOCK_API_KEY"
     model_info:
-      mode: "chat"
-      supported_endpoints: ["/v1/chat/completions", "/v1/responses"]
       supports_function_calling: true
-      supports_native_streaming: true
       supports_reasoning: true
       reasoning_effort_levels: ["max", "xhigh", "high", "medium", "low", "none"]
-  - model_name: "gpt-6.1-terra-fast"
+      mode: "responses"
+      supported_endpoints: ["/v1/responses"]
+  - model_name: "gpt-6.1-terra-fast-claude"
+    litellm_params:
+      model: "anthropic/gpt-6.1-terra-fast"
+      api_base: "http://YOUR_PROXY_HOST:18080"
+      api_key: "os.environ/SUBMOCK_API_KEY"
+    model_info:
+      supports_function_calling: true
+      supports_reasoning: true
+      reasoning_effort_levels: ["max", "xhigh", "high", "medium", "low", "none"]
+      supported_endpoints: ["/v1/messages"]
+  - model_name: "gpt-6.1-terra-fast-openai"
     litellm_params:
       model: "openai/gpt-6.1-terra-fast"
-      api_base: "http://YOUR_PROXY_HOST:18000/v1"
-      api_key: "os.environ/GPTMOCK_API_KEY"
-      allowed_openai_params: ["reasoning_effort"]
+      api_base: "http://YOUR_PROXY_HOST:18080/v1"
+      api_key: "os.environ/SUBMOCK_API_KEY"
     model_info:
-      mode: "chat"
-      supported_endpoints: ["/v1/chat/completions", "/v1/responses"]
       supports_function_calling: true
-      supports_native_streaming: true
       supports_reasoning: true
       reasoning_effort_levels: ["max", "xhigh", "high", "medium", "low", "none"]
-  - model_name: "gpt-6-astra"
+      mode: "responses"
+      supported_endpoints: ["/v1/responses"]
+  - model_name: "gpt-6-astra-claude"
+    litellm_params:
+      model: "anthropic/gpt-6-astra"
+      api_base: "http://YOUR_PROXY_HOST:18080"
+      api_key: "os.environ/SUBMOCK_API_KEY"
+    model_info:
+      supports_function_calling: true
+      supports_reasoning: true
+      reasoning_effort_levels: ["max", "xhigh", "high", "medium", "low"]
+      supported_endpoints: ["/v1/messages"]
+  - model_name: "gpt-6-astra-openai"
     litellm_params:
       model: "openai/gpt-6-astra"
-      api_base: "http://YOUR_PROXY_HOST:18000/v1"
-      api_key: "os.environ/GPTMOCK_API_KEY"
-      allowed_openai_params: ["reasoning_effort"]
+      api_base: "http://YOUR_PROXY_HOST:18080/v1"
+      api_key: "os.environ/SUBMOCK_API_KEY"
     model_info:
-      mode: "chat"
-      supported_endpoints: ["/v1/chat/completions", "/v1/responses"]
       supports_function_calling: true
-      supports_native_streaming: true
       supports_reasoning: true
       reasoning_effort_levels: ["max", "xhigh", "high", "medium", "low"]
-  - model_name: "gpt-6-astra-fast"
+      mode: "responses"
+      supported_endpoints: ["/v1/responses"]
+  - model_name: "gpt-6-astra-fast-claude"
+    litellm_params:
+      model: "anthropic/gpt-6-astra-fast"
+      api_base: "http://YOUR_PROXY_HOST:18080"
+      api_key: "os.environ/SUBMOCK_API_KEY"
+    model_info:
+      supports_function_calling: true
+      supports_reasoning: true
+      reasoning_effort_levels: ["max", "xhigh", "high", "medium", "low"]
+      supported_endpoints: ["/v1/messages"]
+  - model_name: "gpt-6-astra-fast-openai"
     litellm_params:
       model: "openai/gpt-6-astra-fast"
-      api_base: "http://YOUR_PROXY_HOST:18000/v1"
-      api_key: "os.environ/GPTMOCK_API_KEY"
-      allowed_openai_params: ["reasoning_effort"]
+      api_base: "http://YOUR_PROXY_HOST:18080/v1"
+      api_key: "os.environ/SUBMOCK_API_KEY"
     model_info:
-      mode: "chat"
-      supported_endpoints: ["/v1/chat/completions", "/v1/responses"]
       supports_function_calling: true
-      supports_native_streaming: true
       supports_reasoning: true
       reasoning_effort_levels: ["max", "xhigh", "high", "medium", "low"]
-  - model_name: "gpt-6-sol"
+      mode: "responses"
+      supported_endpoints: ["/v1/responses"]
+  - model_name: "gpt-6-sol-claude"
+    litellm_params:
+      model: "anthropic/gpt-6-sol"
+      api_base: "http://YOUR_PROXY_HOST:18080"
+      api_key: "os.environ/SUBMOCK_API_KEY"
+    model_info:
+      supports_function_calling: true
+      supports_reasoning: true
+      reasoning_effort_levels: ["max", "xhigh", "high", "medium", "low", "none"]
+      supported_endpoints: ["/v1/messages"]
+  - model_name: "gpt-6-sol-openai"
     litellm_params:
       model: "openai/gpt-6-sol"
-      api_base: "http://YOUR_PROXY_HOST:18000/v1"
-      api_key: "os.environ/GPTMOCK_API_KEY"
-      allowed_openai_params: ["reasoning_effort"]
+      api_base: "http://YOUR_PROXY_HOST:18080/v1"
+      api_key: "os.environ/SUBMOCK_API_KEY"
     model_info:
-      mode: "chat"
-      supported_endpoints: ["/v1/chat/completions", "/v1/responses"]
       supports_function_calling: true
-      supports_native_streaming: true
       supports_reasoning: true
       reasoning_effort_levels: ["max", "xhigh", "high", "medium", "low", "none"]
-  - model_name: "gpt-6-sol-fast"
+      mode: "responses"
+      supported_endpoints: ["/v1/responses"]
+  - model_name: "gpt-6-sol-fast-claude"
+    litellm_params:
+      model: "anthropic/gpt-6-sol-fast"
+      api_base: "http://YOUR_PROXY_HOST:18080"
+      api_key: "os.environ/SUBMOCK_API_KEY"
+    model_info:
+      supports_function_calling: true
+      supports_reasoning: true
+      reasoning_effort_levels: ["max", "xhigh", "high", "medium", "low", "none"]
+      supported_endpoints: ["/v1/messages"]
+  - model_name: "gpt-6-sol-fast-openai"
     litellm_params:
       model: "openai/gpt-6-sol-fast"
-      api_base: "http://YOUR_PROXY_HOST:18000/v1"
-      api_key: "os.environ/GPTMOCK_API_KEY"
-      allowed_openai_params: ["reasoning_effort"]
+      api_base: "http://YOUR_PROXY_HOST:18080/v1"
+      api_key: "os.environ/SUBMOCK_API_KEY"
     model_info:
-      mode: "chat"
-      supported_endpoints: ["/v1/chat/completions", "/v1/responses"]
       supports_function_calling: true
-      supports_native_streaming: true
       supports_reasoning: true
       reasoning_effort_levels: ["max", "xhigh", "high", "medium", "low", "none"]
-  - model_name: "gpt-6-luna"
+      mode: "responses"
+      supported_endpoints: ["/v1/responses"]
+  - model_name: "gpt-6-luna-claude"
+    litellm_params:
+      model: "anthropic/gpt-6-luna"
+      api_base: "http://YOUR_PROXY_HOST:18080"
+      api_key: "os.environ/SUBMOCK_API_KEY"
+    model_info:
+      supports_function_calling: true
+      supports_reasoning: true
+      reasoning_effort_levels: ["max", "xhigh", "high", "medium", "low", "none"]
+      supported_endpoints: ["/v1/messages"]
+  - model_name: "gpt-6-luna-openai"
     litellm_params:
       model: "openai/gpt-6-luna"
-      api_base: "http://YOUR_PROXY_HOST:18000/v1"
-      api_key: "os.environ/GPTMOCK_API_KEY"
-      allowed_openai_params: ["reasoning_effort"]
+      api_base: "http://YOUR_PROXY_HOST:18080/v1"
+      api_key: "os.environ/SUBMOCK_API_KEY"
     model_info:
-      mode: "chat"
-      supported_endpoints: ["/v1/chat/completions", "/v1/responses"]
       supports_function_calling: true
-      supports_native_streaming: true
       supports_reasoning: true
       reasoning_effort_levels: ["max", "xhigh", "high", "medium", "low", "none"]
-  - model_name: "gpt-6-luna-fast"
+      mode: "responses"
+      supported_endpoints: ["/v1/responses"]
+  - model_name: "gpt-6-luna-fast-claude"
+    litellm_params:
+      model: "anthropic/gpt-6-luna-fast"
+      api_base: "http://YOUR_PROXY_HOST:18080"
+      api_key: "os.environ/SUBMOCK_API_KEY"
+    model_info:
+      supports_function_calling: true
+      supports_reasoning: true
+      reasoning_effort_levels: ["max", "xhigh", "high", "medium", "low", "none"]
+      supported_endpoints: ["/v1/messages"]
+  - model_name: "gpt-6-luna-fast-openai"
     litellm_params:
       model: "openai/gpt-6-luna-fast"
-      api_base: "http://YOUR_PROXY_HOST:18000/v1"
-      api_key: "os.environ/GPTMOCK_API_KEY"
-      allowed_openai_params: ["reasoning_effort"]
+      api_base: "http://YOUR_PROXY_HOST:18080/v1"
+      api_key: "os.environ/SUBMOCK_API_KEY"
     model_info:
-      mode: "chat"
-      supported_endpoints: ["/v1/chat/completions", "/v1/responses"]
       supports_function_calling: true
-      supports_native_streaming: true
       supports_reasoning: true
       reasoning_effort_levels: ["max", "xhigh", "high", "medium", "low", "none"]
-  - model_name: "gpt-5.6-sol"
+      mode: "responses"
+      supported_endpoints: ["/v1/responses"]
+  - model_name: "gpt-5.6-sol-claude"
+    litellm_params:
+      model: "anthropic/gpt-5.6-sol"
+      api_base: "http://YOUR_PROXY_HOST:18080"
+      api_key: "os.environ/SUBMOCK_API_KEY"
+    model_info:
+      supports_function_calling: true
+      supports_reasoning: true
+      reasoning_effort_levels: ["max", "xhigh", "high", "medium", "low", "none"]
+      supported_endpoints: ["/v1/messages"]
+  - model_name: "gpt-5.6-sol-openai"
     litellm_params:
       model: "openai/gpt-5.6-sol"
-      api_base: "http://YOUR_PROXY_HOST:18000/v1"
-      api_key: "os.environ/GPTMOCK_API_KEY"
-      allowed_openai_params: ["reasoning_effort"]
+      api_base: "http://YOUR_PROXY_HOST:18080/v1"
+      api_key: "os.environ/SUBMOCK_API_KEY"
     model_info:
-      mode: "chat"
-      supported_endpoints: ["/v1/chat/completions", "/v1/responses"]
       supports_function_calling: true
-      supports_native_streaming: true
       supports_reasoning: true
       reasoning_effort_levels: ["max", "xhigh", "high", "medium", "low", "none"]
-  - model_name: "gpt-5.6-sol-fast"
+      mode: "responses"
+      supported_endpoints: ["/v1/responses"]
+  - model_name: "gpt-5.6-sol-fast-claude"
+    litellm_params:
+      model: "anthropic/gpt-5.6-sol-fast"
+      api_base: "http://YOUR_PROXY_HOST:18080"
+      api_key: "os.environ/SUBMOCK_API_KEY"
+    model_info:
+      supports_function_calling: true
+      supports_reasoning: true
+      reasoning_effort_levels: ["max", "xhigh", "high", "medium", "low", "none"]
+      supported_endpoints: ["/v1/messages"]
+  - model_name: "gpt-5.6-sol-fast-openai"
     litellm_params:
       model: "openai/gpt-5.6-sol-fast"
-      api_base: "http://YOUR_PROXY_HOST:18000/v1"
-      api_key: "os.environ/GPTMOCK_API_KEY"
-      allowed_openai_params: ["reasoning_effort"]
+      api_base: "http://YOUR_PROXY_HOST:18080/v1"
+      api_key: "os.environ/SUBMOCK_API_KEY"
     model_info:
-      mode: "chat"
-      supported_endpoints: ["/v1/chat/completions", "/v1/responses"]
       supports_function_calling: true
-      supports_native_streaming: true
       supports_reasoning: true
       reasoning_effort_levels: ["max", "xhigh", "high", "medium", "low", "none"]
-  - model_name: "gpt-5.6-terra"
+      mode: "responses"
+      supported_endpoints: ["/v1/responses"]
+  - model_name: "gpt-5.6-terra-claude"
+    litellm_params:
+      model: "anthropic/gpt-5.6-terra"
+      api_base: "http://YOUR_PROXY_HOST:18080"
+      api_key: "os.environ/SUBMOCK_API_KEY"
+    model_info:
+      supports_function_calling: true
+      supports_reasoning: true
+      reasoning_effort_levels: ["max", "xhigh", "high", "medium", "low", "none"]
+      supported_endpoints: ["/v1/messages"]
+  - model_name: "gpt-5.6-terra-openai"
     litellm_params:
       model: "openai/gpt-5.6-terra"
-      api_base: "http://YOUR_PROXY_HOST:18000/v1"
-      api_key: "os.environ/GPTMOCK_API_KEY"
-      allowed_openai_params: ["reasoning_effort"]
+      api_base: "http://YOUR_PROXY_HOST:18080/v1"
+      api_key: "os.environ/SUBMOCK_API_KEY"
     model_info:
-      mode: "chat"
-      supported_endpoints: ["/v1/chat/completions", "/v1/responses"]
       supports_function_calling: true
-      supports_native_streaming: true
       supports_reasoning: true
       reasoning_effort_levels: ["max", "xhigh", "high", "medium", "low", "none"]
-  - model_name: "gpt-5.6-terra-fast"
+      mode: "responses"
+      supported_endpoints: ["/v1/responses"]
+  - model_name: "gpt-5.6-terra-fast-claude"
+    litellm_params:
+      model: "anthropic/gpt-5.6-terra-fast"
+      api_base: "http://YOUR_PROXY_HOST:18080"
+      api_key: "os.environ/SUBMOCK_API_KEY"
+    model_info:
+      supports_function_calling: true
+      supports_reasoning: true
+      reasoning_effort_levels: ["max", "xhigh", "high", "medium", "low", "none"]
+      supported_endpoints: ["/v1/messages"]
+  - model_name: "gpt-5.6-terra-fast-openai"
     litellm_params:
       model: "openai/gpt-5.6-terra-fast"
-      api_base: "http://YOUR_PROXY_HOST:18000/v1"
-      api_key: "os.environ/GPTMOCK_API_KEY"
-      allowed_openai_params: ["reasoning_effort"]
+      api_base: "http://YOUR_PROXY_HOST:18080/v1"
+      api_key: "os.environ/SUBMOCK_API_KEY"
     model_info:
-      mode: "chat"
-      supported_endpoints: ["/v1/chat/completions", "/v1/responses"]
       supports_function_calling: true
-      supports_native_streaming: true
       supports_reasoning: true
       reasoning_effort_levels: ["max", "xhigh", "high", "medium", "low", "none"]
-  - model_name: "gpt-5.6-luna"
+      mode: "responses"
+      supported_endpoints: ["/v1/responses"]
+  - model_name: "gpt-5.6-luna-claude"
+    litellm_params:
+      model: "anthropic/gpt-5.6-luna"
+      api_base: "http://YOUR_PROXY_HOST:18080"
+      api_key: "os.environ/SUBMOCK_API_KEY"
+    model_info:
+      supports_function_calling: true
+      supports_reasoning: true
+      reasoning_effort_levels: ["max", "xhigh", "high", "medium", "low", "none"]
+      supported_endpoints: ["/v1/messages"]
+  - model_name: "gpt-5.6-luna-openai"
     litellm_params:
       model: "openai/gpt-5.6-luna"
-      api_base: "http://YOUR_PROXY_HOST:18000/v1"
-      api_key: "os.environ/GPTMOCK_API_KEY"
-      allowed_openai_params: ["reasoning_effort"]
+      api_base: "http://YOUR_PROXY_HOST:18080/v1"
+      api_key: "os.environ/SUBMOCK_API_KEY"
     model_info:
-      mode: "chat"
-      supported_endpoints: ["/v1/chat/completions", "/v1/responses"]
       supports_function_calling: true
-      supports_native_streaming: true
       supports_reasoning: true
       reasoning_effort_levels: ["max", "xhigh", "high", "medium", "low", "none"]
-  - model_name: "gpt-5.6-luna-fast"
+      mode: "responses"
+      supported_endpoints: ["/v1/responses"]
+  - model_name: "gpt-5.6-luna-fast-claude"
+    litellm_params:
+      model: "anthropic/gpt-5.6-luna-fast"
+      api_base: "http://YOUR_PROXY_HOST:18080"
+      api_key: "os.environ/SUBMOCK_API_KEY"
+    model_info:
+      supports_function_calling: true
+      supports_reasoning: true
+      reasoning_effort_levels: ["max", "xhigh", "high", "medium", "low", "none"]
+      supported_endpoints: ["/v1/messages"]
+  - model_name: "gpt-5.6-luna-fast-openai"
     litellm_params:
       model: "openai/gpt-5.6-luna-fast"
-      api_base: "http://YOUR_PROXY_HOST:18000/v1"
-      api_key: "os.environ/GPTMOCK_API_KEY"
-      allowed_openai_params: ["reasoning_effort"]
+      api_base: "http://YOUR_PROXY_HOST:18080/v1"
+      api_key: "os.environ/SUBMOCK_API_KEY"
     model_info:
-      mode: "chat"
-      supported_endpoints: ["/v1/chat/completions", "/v1/responses"]
       supports_function_calling: true
-      supports_native_streaming: true
       supports_reasoning: true
       reasoning_effort_levels: ["max", "xhigh", "high", "medium", "low", "none"]
-  - model_name: "grok-4.7"
-    litellm_params:
-      model: "xai/grok-4.7"
-      use_xai_oauth: true
-    model_info:
-      mode: "chat"
-      supports_function_calling: true
-  - model_name: "grok-4.6"
-    litellm_params:
-      model: "xai/grok-4.6"
-      use_xai_oauth: true
-    model_info:
-      mode: "chat"
-      supports_function_calling: true
-  - model_name: "grok-4.5"
-    litellm_params:
-      model: "xai/grok-4.5"
-      use_xai_oauth: true
-    model_info:
-      mode: "chat"
-      supports_function_calling: true
-  - model_name: "grok-4.3"
-    litellm_params:
-      model: "xai/grok-4.3"
-      use_xai_oauth: true
-    model_info:
-      mode: "chat"
-      supports_function_calling: true
-  - model_name: "grok-build-0.1"
-    litellm_params:
-      model: "xai/grok-build-0.1"
-      use_xai_oauth: true
-    model_info:
-      mode: "chat"
-      supports_function_calling: true
-  - model_name: "grok-4.20-0309-reasoning"
-    litellm_params:
-      model: "xai/grok-4.20-0309-reasoning"
-      use_xai_oauth: true
-    model_info:
-      mode: "chat"
-      supports_function_calling: true
-  - model_name: "grok-4.20-0309-non-reasoning"
-    litellm_params:
-      model: "xai/grok-4.20-0309-non-reasoning"
-      use_xai_oauth: true
-    model_info:
-      mode: "chat"
-      supports_function_calling: true
-  - model_name: "grok-4.20-multi-agent-0309"
-    litellm_params:
-      model: "xai/grok-4.20-multi-agent-0309"
-      use_xai_oauth: true
-    model_info:
       mode: "responses"
+      supported_endpoints: ["/v1/responses"]
+  - model_name: "grok-4.7-claude"
+    litellm_params:
+      model: "anthropic/grok-4.7"
+      api_base: "http://YOUR_PROXY_HOST:18080"
+      api_key: "os.environ/SUBMOCK_API_KEY"
+    model_info:
       supports_function_calling: true
-  - model_name: "gemini-4-neon-high"
+      supported_endpoints: ["/v1/messages"]
+  - model_name: "grok-4.7-openai"
+    litellm_params:
+      model: "openai/grok-4.7"
+      api_base: "http://YOUR_PROXY_HOST:18080/v1"
+      api_key: "os.environ/SUBMOCK_API_KEY"
+    model_info:
+      supports_function_calling: true
+      mode: "responses"
+      supported_endpoints: ["/v1/responses"]
+  - model_name: "grok-4.6-claude"
+    litellm_params:
+      model: "anthropic/grok-4.6"
+      api_base: "http://YOUR_PROXY_HOST:18080"
+      api_key: "os.environ/SUBMOCK_API_KEY"
+    model_info:
+      supports_function_calling: true
+      supported_endpoints: ["/v1/messages"]
+  - model_name: "grok-4.6-openai"
+    litellm_params:
+      model: "openai/grok-4.6"
+      api_base: "http://YOUR_PROXY_HOST:18080/v1"
+      api_key: "os.environ/SUBMOCK_API_KEY"
+    model_info:
+      supports_function_calling: true
+      mode: "responses"
+      supported_endpoints: ["/v1/responses"]
+  - model_name: "grok-4.5-claude"
+    litellm_params:
+      model: "anthropic/grok-4.5"
+      api_base: "http://YOUR_PROXY_HOST:18080"
+      api_key: "os.environ/SUBMOCK_API_KEY"
+    model_info:
+      supports_function_calling: true
+      supported_endpoints: ["/v1/messages"]
+  - model_name: "grok-4.5-openai"
+    litellm_params:
+      model: "openai/grok-4.5"
+      api_base: "http://YOUR_PROXY_HOST:18080/v1"
+      api_key: "os.environ/SUBMOCK_API_KEY"
+    model_info:
+      supports_function_calling: true
+      mode: "responses"
+      supported_endpoints: ["/v1/responses"]
+  - model_name: "grok-4.3-claude"
+    litellm_params:
+      model: "anthropic/grok-4.3"
+      api_base: "http://YOUR_PROXY_HOST:18080"
+      api_key: "os.environ/SUBMOCK_API_KEY"
+    model_info:
+      supports_function_calling: true
+      supported_endpoints: ["/v1/messages"]
+  - model_name: "grok-4.3-openai"
+    litellm_params:
+      model: "openai/grok-4.3"
+      api_base: "http://YOUR_PROXY_HOST:18080/v1"
+      api_key: "os.environ/SUBMOCK_API_KEY"
+    model_info:
+      supports_function_calling: true
+      mode: "responses"
+      supported_endpoints: ["/v1/responses"]
+  - model_name: "grok-build-0.1-claude"
+    litellm_params:
+      model: "anthropic/grok-build-0.1"
+      api_base: "http://YOUR_PROXY_HOST:18080"
+      api_key: "os.environ/SUBMOCK_API_KEY"
+    model_info:
+      supports_function_calling: true
+      supported_endpoints: ["/v1/messages"]
+  - model_name: "grok-build-0.1-openai"
+    litellm_params:
+      model: "openai/grok-build-0.1"
+      api_base: "http://YOUR_PROXY_HOST:18080/v1"
+      api_key: "os.environ/SUBMOCK_API_KEY"
+    model_info:
+      supports_function_calling: true
+      mode: "responses"
+      supported_endpoints: ["/v1/responses"]
+  - model_name: "grok-4.20-0309-reasoning-claude"
+    litellm_params:
+      model: "anthropic/grok-4.20-0309-reasoning"
+      api_base: "http://YOUR_PROXY_HOST:18080"
+      api_key: "os.environ/SUBMOCK_API_KEY"
+    model_info:
+      supports_function_calling: true
+      supported_endpoints: ["/v1/messages"]
+  - model_name: "grok-4.20-0309-reasoning-openai"
+    litellm_params:
+      model: "openai/grok-4.20-0309-reasoning"
+      api_base: "http://YOUR_PROXY_HOST:18080/v1"
+      api_key: "os.environ/SUBMOCK_API_KEY"
+    model_info:
+      supports_function_calling: true
+      mode: "responses"
+      supported_endpoints: ["/v1/responses"]
+  - model_name: "grok-4.20-0309-non-reasoning-claude"
+    litellm_params:
+      model: "anthropic/grok-4.20-0309-non-reasoning"
+      api_base: "http://YOUR_PROXY_HOST:18080"
+      api_key: "os.environ/SUBMOCK_API_KEY"
+    model_info:
+      supports_function_calling: true
+      supported_endpoints: ["/v1/messages"]
+  - model_name: "grok-4.20-0309-non-reasoning-openai"
+    litellm_params:
+      model: "openai/grok-4.20-0309-non-reasoning"
+      api_base: "http://YOUR_PROXY_HOST:18080/v1"
+      api_key: "os.environ/SUBMOCK_API_KEY"
+    model_info:
+      supports_function_calling: true
+      mode: "responses"
+      supported_endpoints: ["/v1/responses"]
+  - model_name: "grok-4.20-multi-agent-0309-claude"
+    litellm_params:
+      model: "anthropic/grok-4.20-multi-agent-0309"
+      api_base: "http://YOUR_PROXY_HOST:18080"
+      api_key: "os.environ/SUBMOCK_API_KEY"
+    model_info:
+      supports_function_calling: true
+      supported_endpoints: ["/v1/messages"]
+  - model_name: "grok-4.20-multi-agent-0309-openai"
+    litellm_params:
+      model: "openai/grok-4.20-multi-agent-0309"
+      api_base: "http://YOUR_PROXY_HOST:18080/v1"
+      api_key: "os.environ/SUBMOCK_API_KEY"
+    model_info:
+      supports_function_calling: true
+      mode: "responses"
+      supported_endpoints: ["/v1/responses"]
+  - model_name: "gemini-4-neon-high-claude"
+    litellm_params:
+      model: "anthropic/gemini-4-neon-high"
+      api_base: "http://YOUR_PROXY_HOST:18080"
+      api_key: "os.environ/SUBMOCK_API_KEY"
+    model_info:
+      supports_function_calling: true
+      supported_endpoints: ["/v1/messages"]
+  - model_name: "gemini-4-neon-high-openai"
     litellm_params:
       model: "openai/gemini-4-neon-high"
-      api_base: "http://YOUR_AGY_BRIDGE_HOST:18080/v1"
-      api_key: "os.environ/AGY_BRIDGE_API_KEY"
+      api_base: "http://YOUR_PROXY_HOST:18080/v1"
+      api_key: "os.environ/SUBMOCK_API_KEY"
     model_info:
-      mode: "chat"
-      supported_endpoints: ["/v1/chat/completions", "/v1/responses"]
       supports_function_calling: true
-      supports_native_streaming: true
-  - model_name: "gemini-4-neon-medium"
+      mode: "responses"
+      supported_endpoints: ["/v1/responses"]
+  - model_name: "gemini-4-neon-medium-claude"
+    litellm_params:
+      model: "anthropic/gemini-4-neon-medium"
+      api_base: "http://YOUR_PROXY_HOST:18080"
+      api_key: "os.environ/SUBMOCK_API_KEY"
+    model_info:
+      supports_function_calling: true
+      supported_endpoints: ["/v1/messages"]
+  - model_name: "gemini-4-neon-medium-openai"
     litellm_params:
       model: "openai/gemini-4-neon-medium"
-      api_base: "http://YOUR_AGY_BRIDGE_HOST:18080/v1"
-      api_key: "os.environ/AGY_BRIDGE_API_KEY"
+      api_base: "http://YOUR_PROXY_HOST:18080/v1"
+      api_key: "os.environ/SUBMOCK_API_KEY"
     model_info:
-      mode: "chat"
-      supported_endpoints: ["/v1/chat/completions", "/v1/responses"]
       supports_function_calling: true
-      supports_native_streaming: true
-  - model_name: "gemini-4-neon-low"
+      mode: "responses"
+      supported_endpoints: ["/v1/responses"]
+  - model_name: "gemini-4-neon-low-claude"
+    litellm_params:
+      model: "anthropic/gemini-4-neon-low"
+      api_base: "http://YOUR_PROXY_HOST:18080"
+      api_key: "os.environ/SUBMOCK_API_KEY"
+    model_info:
+      supports_function_calling: true
+      supported_endpoints: ["/v1/messages"]
+  - model_name: "gemini-4-neon-low-openai"
     litellm_params:
       model: "openai/gemini-4-neon-low"
-      api_base: "http://YOUR_AGY_BRIDGE_HOST:18080/v1"
-      api_key: "os.environ/AGY_BRIDGE_API_KEY"
+      api_base: "http://YOUR_PROXY_HOST:18080/v1"
+      api_key: "os.environ/SUBMOCK_API_KEY"
     model_info:
-      mode: "chat"
-      supported_endpoints: ["/v1/chat/completions", "/v1/responses"]
       supports_function_calling: true
-      supports_native_streaming: true
-  - model_name: "gemini-4-hydrogen-high"
+      mode: "responses"
+      supported_endpoints: ["/v1/responses"]
+  - model_name: "gemini-4-hydrogen-high-claude"
+    litellm_params:
+      model: "anthropic/gemini-4-hydrogen-high"
+      api_base: "http://YOUR_PROXY_HOST:18080"
+      api_key: "os.environ/SUBMOCK_API_KEY"
+    model_info:
+      supports_function_calling: true
+      supported_endpoints: ["/v1/messages"]
+  - model_name: "gemini-4-hydrogen-high-openai"
     litellm_params:
       model: "openai/gemini-4-hydrogen-high"
-      api_base: "http://YOUR_AGY_BRIDGE_HOST:18080/v1"
-      api_key: "os.environ/AGY_BRIDGE_API_KEY"
+      api_base: "http://YOUR_PROXY_HOST:18080/v1"
+      api_key: "os.environ/SUBMOCK_API_KEY"
     model_info:
-      mode: "chat"
-      supported_endpoints: ["/v1/chat/completions", "/v1/responses"]
       supports_function_calling: true
-      supports_native_streaming: true
-  - model_name: "gemini-4-hydrogen-medium"
+      mode: "responses"
+      supported_endpoints: ["/v1/responses"]
+  - model_name: "gemini-4-hydrogen-medium-claude"
+    litellm_params:
+      model: "anthropic/gemini-4-hydrogen-medium"
+      api_base: "http://YOUR_PROXY_HOST:18080"
+      api_key: "os.environ/SUBMOCK_API_KEY"
+    model_info:
+      supports_function_calling: true
+      supported_endpoints: ["/v1/messages"]
+  - model_name: "gemini-4-hydrogen-medium-openai"
     litellm_params:
       model: "openai/gemini-4-hydrogen-medium"
-      api_base: "http://YOUR_AGY_BRIDGE_HOST:18080/v1"
-      api_key: "os.environ/AGY_BRIDGE_API_KEY"
+      api_base: "http://YOUR_PROXY_HOST:18080/v1"
+      api_key: "os.environ/SUBMOCK_API_KEY"
     model_info:
-      mode: "chat"
-      supported_endpoints: ["/v1/chat/completions", "/v1/responses"]
       supports_function_calling: true
-      supports_native_streaming: true
-  - model_name: "gemini-4-carbon-high"
+      mode: "responses"
+      supported_endpoints: ["/v1/responses"]
+  - model_name: "gemini-4-carbon-high-claude"
+    litellm_params:
+      model: "anthropic/gemini-4-carbon-high"
+      api_base: "http://YOUR_PROXY_HOST:18080"
+      api_key: "os.environ/SUBMOCK_API_KEY"
+    model_info:
+      supports_function_calling: true
+      supported_endpoints: ["/v1/messages"]
+  - model_name: "gemini-4-carbon-high-openai"
     litellm_params:
       model: "openai/gemini-4-carbon-high"
-      api_base: "http://YOUR_AGY_BRIDGE_HOST:18080/v1"
-      api_key: "os.environ/AGY_BRIDGE_API_KEY"
+      api_base: "http://YOUR_PROXY_HOST:18080/v1"
+      api_key: "os.environ/SUBMOCK_API_KEY"
     model_info:
-      mode: "chat"
-      supported_endpoints: ["/v1/chat/completions", "/v1/responses"]
       supports_function_calling: true
-      supports_native_streaming: true
-  - model_name: "gemini-4-carbon-medium"
+      mode: "responses"
+      supported_endpoints: ["/v1/responses"]
+  - model_name: "gemini-4-carbon-medium-claude"
+    litellm_params:
+      model: "anthropic/gemini-4-carbon-medium"
+      api_base: "http://YOUR_PROXY_HOST:18080"
+      api_key: "os.environ/SUBMOCK_API_KEY"
+    model_info:
+      supports_function_calling: true
+      supported_endpoints: ["/v1/messages"]
+  - model_name: "gemini-4-carbon-medium-openai"
     litellm_params:
       model: "openai/gemini-4-carbon-medium"
-      api_base: "http://YOUR_AGY_BRIDGE_HOST:18080/v1"
-      api_key: "os.environ/AGY_BRIDGE_API_KEY"
+      api_base: "http://YOUR_PROXY_HOST:18080/v1"
+      api_key: "os.environ/SUBMOCK_API_KEY"
     model_info:
-      mode: "chat"
-      supported_endpoints: ["/v1/chat/completions", "/v1/responses"]
       supports_function_calling: true
-      supports_native_streaming: true
+      mode: "responses"
+      supported_endpoints: ["/v1/responses"]

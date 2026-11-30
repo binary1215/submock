@@ -1,57 +1,52 @@
-# 단일 모델 레지스트리. `python gateway/generate.py`로 LiteLLM model_list를 생성합니다.
+# 단일 모델 레지스트리. submock 프록시가 직접 읽고, `python gateway/generate.py`가 LiteLLM model_list를 만듭니다.
 #
-# - base_url은 환경마다 다릅니다. registry/hosts.local.toml(gitignore)에서 덮어씁니다.
-#   예시는 registry/hosts.example.toml을 참고하세요.
+# 이름 규칙 (모든 모델 공통):
+#   <id>          프록시에 직접 붙을 때. /v1/messages와 /v1/responses 모두 사용 가능
+#   <id>-claude   Anthropic Messages 클라이언트용 (Claude Code 등)   → LiteLLM anthropic/<id>
+#   <id>-openai   OpenAI Responses 클라이언트용 (Codex, OpenCode 등) → LiteLLM openai/<id>, mode: responses
+#   fast = true   위 세 이름에 -fast 변형을 추가 (예: gpt-6.2-sol-fast-openai)
+#   Claude 모델의 옛 이름 <id>-codex는 프록시에서만 숨은 별칭으로 유지합니다.
+#
+# - 프록시 주소는 환경마다 다릅니다. registry/hosts.local.toml(gitignore)에서 덮어씁니다.
 # - API 키 값은 여기에 쓰지 않습니다. LiteLLM 환경변수 이름(os.environ/...)만 적습니다.
 # - 비용 필드는 비워 둡니다(구독 요금제). 사용량을 모르면 0이라고 주장하지 않습니다.
-# - 2026-11-30 기준. 운영 LiteLLM(DB 등록 모델)과의 대조는 P6에서 합니다.
+# - 모든 provider는 켜져 있습니다. 구독 로그인이 없는 provider는 요청마다 거부되고 /v1/models에서 숨겨집니다.
+
+[proxy]
+base_url = "http://YOUR_PROXY_HOST:18080"       # Messages는 루트, Responses는 /v1
+api_key = "os.environ/SUBMOCK_API_KEY"          # LiteLLM 환경변수. 값은 프록시 PROXY_API_KEYS 중 하나
 
 [providers.claude]
-enabled = true
-kind = "claudemock"
-base_url = "http://YOUR_PROXY_HOST:13456"      # Messages는 루트, Responses는 /v1
-api_key = "os.environ/CLAUDE_PROXY_API_KEY"
+enabled = true                                  # 공식 Claude CLI (server/src/providers/claude)
 
 [providers.chatgpt]
-enabled = true
-kind = "gptmock"
-base_url = "http://YOUR_PROXY_HOST:18000"      # /v1이 붙습니다
-api_key = "os.environ/GPTMOCK_API_KEY"
+enabled = true                                  # ChatGPT Codex 백엔드 (server/src/providers/chatgpt)
 
 [providers.grok]
-enabled = true
-kind = "litellm_xai_oauth"                     # 프록시 없음. LiteLLM이 api.x.ai로 직접 호출
+enabled = true                                  # api.x.ai + xAI OAuth (server/src/providers/grok)
 
 [providers.gemini]
-enabled = true                                 # agy 로그인이 곧 opt-in. 로그인 전에는 요청을 거부 (DESIGN.md 5.3, 7절)
-kind = "agy_bridge"                             # 단일 프록시: server/src/providers/gemini (agy CLI 구동)
-base_url = "http://YOUR_AGY_BRIDGE_HOST:18080"
-api_key = "os.environ/AGY_BRIDGE_API_KEY"
+enabled = true                                  # 공식 agy CLI. agy 로그인이 곧 opt-in (DESIGN.md 5.3, 7절)
 
 # ---------------------------------------------------------------- Claude
-# endpoints: messages -> "<id>-claude", responses -> "<id>-codex" (claudemock README 규칙)
 [[models]]
 id = "claude-opus-5-5"
 provider = "claude"
-endpoints = ["messages", "responses"]
 
 [[models]]
 id = "claude-sonnet-5-5"
 provider = "claude"
-endpoints = ["messages", "responses"]
 
 [[models]]
 id = "claude-haiku-5-5"
 provider = "claude"
-endpoints = ["messages", "responses"]
 
 [[models]]
 id = "claude-fable-5-2"
 provider = "claude"
-endpoints = ["messages", "responses"]
 
 # ---------------------------------------------------------------- ChatGPT
-# GPTMock model_registry.py 기준. alias = id. "-fast" 변형은 GPTMock이 내부에서 매핑합니다.
+# GPTMock model_registry.py 기준. "-fast"는 기본 모델 + service_tier priority로 보냅니다.
 # effort = 해당 모델이 허용하는 reasoning effort.
 [[models]]
 id = "gpt-6.2-sol"
@@ -126,8 +121,8 @@ provider = "chatgpt"
 effort = ["xhigh", "high", "medium", "low"]
 enabled = false
 
-# ---------------------------------------------------------------- Grok (LiteLLM 내장 xAI OAuth)
-# 2026-11-05 운영 LiteLLM 등록 목록 기준. 실제 OAuth 동작 여부는 미확인(LiteLLM MCP 연결 실패).
+# ---------------------------------------------------------------- Grok (xAI OAuth)
+# 2026-11-05 운영 LiteLLM 등록 목록 기준. 실호출 검증 전.
 [[models]]
 id = "grok-4.7"
 provider = "grok"

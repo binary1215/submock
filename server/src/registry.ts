@@ -24,7 +24,10 @@ interface RawModel { id: string; provider: string; enabled?: boolean; fast?: boo
 
 /**
  * Load registry/models.toml. Every model is reachable on both client protocols under its plain id.
- * Legacy aliases stay routable: "<id>-claude" / "<id>-codex" for Claude, "<id>-fast" for ChatGPT.
+ * Naming rule for every model (the suffix names the client protocol; both work on either endpoint):
+ *   <id>, <id>-claude (Anthropic Messages clients), <id>-openai (OpenAI Responses clients);
+ *   `fast = true` adds the same three names for <id>-fast. Claude's old "<id>-codex" stays as a
+ *   hidden alias for existing clients.
  */
 export function loadRegistry(path: string, overrides: Record<string, boolean> = {}): Registry {
   const raw = parse(readFileSync(path, "utf8")) as { providers?: Record<string, RawProvider>; models?: RawModel[] };
@@ -42,12 +45,12 @@ export function loadRegistry(path: string, overrides: Record<string, boolean> = 
   for (const m of raw.models ?? []) {
     if (!providers[m.provider]) throw new Error(`${m.id}: unknown provider ${m.provider}`);
     if (!enabledProviders.has(m.provider) || m.enabled === false) continue;
-    add({ alias: m.id, provider: m.provider, model: m.id });
-    if (m.provider === "claude") {
-      add({ alias: `${m.id}-claude`, provider: m.provider, model: m.id, protocol: "messages" });
-      add({ alias: `${m.id}-codex`, provider: m.provider, model: m.id, protocol: "responses" });
+    for (const model of [m.id, ...(m.fast ? [`${m.id}-fast`] : [])]) {
+      add({ alias: model, provider: m.provider, model });
+      add({ alias: `${model}-claude`, provider: m.provider, model, protocol: "messages" });
+      add({ alias: `${model}-openai`, provider: m.provider, model, protocol: "responses" });
     }
-    if (m.fast) add({ alias: `${m.id}-fast`, provider: m.provider, model: `${m.id}-fast` });
+    if (m.provider === "claude") add({ alias: `${m.id}-codex`, provider: m.provider, model: m.id, protocol: "responses" });
   }
   return { routes, enabledProviders, list: () => [...routes.values()] };
 }
