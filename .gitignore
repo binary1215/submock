@@ -9,3 +9,7 @@ node_modules/
 registry/hosts.local.toml
 dist/
 .claude/
+
+# local Lode records and machine-specific MCP config
+/.lode/
+/.mcp.json
