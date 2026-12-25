@@ -4,6 +4,9 @@
  * Every assumption about agy's output format lives in this module (field names, status values,
  * how broker MCP tool steps are named, error texts) so the real-binary spike can adjust one place.
  * Unknown events and fields are ignored.
+ *
+ * Each line is `{"event":X, X:{...payload}}` (https://antigravity.google/docs/cli/headless/, and a
+ * signed-out agy 1.6.3 run). Fields on the outer object are still accepted as a fallback.
  */
 import { randomBytes } from "node:crypto";
 import { isBlockSignal } from "../../breaker.js";
@@ -71,11 +74,13 @@ export function parseAgyLine(line: string): AgyEvent {
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return { kind: "noise", text: trimmed };
     e = parsed;
   } catch { return { kind: "noise", text: trimmed }; }
-  const type = str(e.type, e.event);
+  const type = str(e.event, e.type);
+  const payload = type ? e[type] : undefined;
+  if (payload && typeof payload === "object" && !Array.isArray(payload)) e = { ...e, ...payload };
   if (type === "init") return { kind: "init", conversationId: str(e.conversation_id, e.conversationId, e.session_id) };
   if (type === "step_update") {
-    if (e.subagent_info || e.subagentInfo) return { kind: "subagent" };
     const step = str(e.step_type, e.stepType) ?? "";
+    if (step === "subagent" || e.subagent_info || e.subagentInfo) return { kind: "subagent" };
     const state = (str(e.state) ?? "").toUpperCase();
     if (step === "agent_response") {
       const delta = str(e.text_delta, e.textDelta, e.delta);
@@ -92,10 +97,12 @@ export function parseAgyLine(line: string): AgyEvent {
   if (type === "result") {
     const denied = Array.isArray(e.denied_actions) ? e.denied_actions.length : Array.isArray(e.deniedActions) ? e.deniedActions.length : 0;
     const err = e.error;
-    const error = typeof err === "string" ? err : err && typeof err === "object" ? str(err.message, err.status, err.code) ?? JSON.stringify(err) : undefined;
+    // Only classified, never surfaced: keep the whole value so a bare code (e.g. 429) is not lost.
+    const error = typeof err === "string" ? err : err === undefined || err === null ? undefined : JSON.stringify(err);
     return {
       kind: "result",
-      status: (str(e.status) ?? (error ? "ERROR" : "SUCCESS")).toUpperCase(),
+      // Fail closed: a result without a status is not a success.
+      status: (str(e.status) ?? "ERROR").toUpperCase(),
       conversationId: str(e.conversation_id, e.conversationId, e.session_id),
       response: typeof e.response === "string" ? e.response : undefined,
       error,
@@ -109,7 +116,7 @@ export function parseAgyLine(line: string): AgyEvent {
 export type FailureKind = "blocked" | "rate_limited" | "login" | "failed";
 
 const RATE_LIMIT = [/\b429\b/, /RESOURCE_EXHAUSTED/i, /rate[ _-]?limit/i, /quota (exceeded|exhausted)/i, /too many requests/i];
-const LOGIN = [/authentication required/i, /not (logged|signed) in/i, /(please|must) (log|sign) ?in/i, /login required/i,
+const LOGIN = [/authentication (required|failed|timed out)/i, /not (logged|signed) in/i, /(please|must) (log|sign) ?in/i, /login required/i,
   /\bUNAUTHENTICATED\b/, /run [`'"]?agy[`'"]? to (log|sign) ?in/i];
 
 /** Classify failure text (agy error field, stderr, non-JSON stdout). The text itself is never surfaced. */
@@ -130,6 +137,9 @@ export function failureError(kind: FailureKind, cooldownSeconds?: number): Proxy
     case "failed": return new ProxyError(502, "gemini_cli_failed", "The agy CLI failed to complete the turn.");
   }
 }
+
+/** Results that end a turn without an answer but are not failures. Any other non-SUCCESS status is one. */
+const INCOMPLETE = new Set(["CANCELED", "INTERRUPTED", "WAITING", "RUNNING"]);
 
 export interface FunctionCallSpec { callId: string; name: string; arguments: string }
 
@@ -213,12 +223,12 @@ export class TurnMapper {
   }
 
   /**
-   * Terminal events for an agy `result`. ERROR/INVALID results throw a classified ProxyError;
+   * Terminal events for an agy `result`. ERROR, INVALID and unknown statuses throw a classified ProxyError;
    * the caller handles cooldown for `rate_limited`.
    */
   result(r: Extract<AgyEvent, { kind: "result" }>): JsonObject[] {
     if (this.ended) return [];
-    if (r.status === "ERROR" || r.status === "INVALID") {
+    if (r.status !== "SUCCESS" && !INCOMPLETE.has(r.status)) {
       const kind = classifyFailure(r.error ?? "");
       throw Object.assign(failureError(kind), { failureKind: kind });
     }

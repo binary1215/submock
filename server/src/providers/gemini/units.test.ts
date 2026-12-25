@@ -28,6 +28,38 @@ test("events: parses stream-json lines tolerantly and classifies tool steps", ()
   assert.equal(userTurnLine("a\nb"), '{"event":"user","message":{"content":"a\\nb"}}\n');
 });
 
+test("events: reads the payload agy nests under the event name", () => {
+  const line = (event: string, payload: object, outer: object = {}) => parseAgyLine(JSON.stringify({ event, ...outer, [event]: payload }));
+  assert.deepEqual(line("init", { cwd: "/w", tools: [] }, { conversation_id: "c1" }), { kind: "init", conversationId: "c1" });
+  assert.deepEqual(line("step_update", { step_type: "agent_response", state: "ACTIVE", text_delta: "Hi" }), { kind: "text", delta: "Hi" });
+  assert.deepEqual(line("step_update", { step_type: "agent_response", state: "DONE" }), { kind: "message_done" });
+  assert.deepEqual(line("step_update", { step_type: "tool", state: "DONE", tool_name: "run_command", tool_info: { name: "run_command" } }),
+    { kind: "tool_step", name: "run_command", builtin: true, done: true });
+  assert.equal(line("step_update", { step_type: "subagent", state: "DONE", subagent_info: { subagents: [] } }).kind, "subagent");
+  assert.deepEqual(line("result", { conversation_id: "c1", status: "SUCCESS", response: "ok", usage: { input_tokens: 9 }, denied_actions: [{}] }),
+    { kind: "result", status: "SUCCESS", conversationId: "c1", response: "ok", error: undefined,
+      usage: { input: 9, output: undefined, thinking: undefined, cacheRead: undefined }, denied: 1 });
+});
+
+test("events: a failed result is never reported as a completed response", () => {
+  const fails = (result: object, status: number, code: string) => {
+    const ev = parseAgyLine(JSON.stringify({ event: "result", result }));
+    assert.ok(ev.kind === "result");
+    assert.throws(() => new TurnMapper("gm").result(ev), (e: unknown) => e instanceof ProxyError && e.status === status && e.code === code, JSON.stringify(result));
+  };
+  // Line printed by agy 1.6.3 (linux_amd64) when it is not logged in.
+  fails({ conversation_id: "", status: "ERROR", response: "", error: "authentication failed or timed out", duration_seconds: 0, num_turns: 0,
+    usage: { input_tokens: 0, output_tokens: 0 }, finished_reason: "error" }, 503, "gemini_login_required");
+  fails({ status: "ERROR", response: "", error: "429 RESOURCE_EXHAUSTED" }, 429, "gemini_rate_limited");
+  fails({ status: "ERROR", error: { code: 429, message: "try later" } }, 429, "gemini_rate_limited");
+  fails({ status: "ERROR", error: "403 PERMISSION_DENIED: TOS_VIOLATION" }, 403, "account_blocked");
+  fails({ status: "ERROR" }, 502, "gemini_cli_failed");
+  // Unknown shapes and statuses fail closed.
+  fails({}, 502, "gemini_cli_failed");
+  fails({ outcome: { status: "ERROR" } }, 502, "gemini_cli_failed");
+  fails({ status: "BRAND_NEW" }, 502, "gemini_cli_failed");
+});
+
 test("events: failure classification", () => {
   assert.equal(classifyFailure("403 PERMISSION_DENIED: TOS_VIOLATION"), "blocked");
   assert.equal(classifyFailure("429 RESOURCE_EXHAUSTED"), "rate_limited");

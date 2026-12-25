@@ -49,6 +49,32 @@ test("e2e /v1/responses stream through the real provider and fake agy", async ()
   }
 });
 
+test("e2e: agy failures reach both APIs as errors, not as empty successes", async () => {
+  // One provider per case: after a login failure or a 429 further requests are refused without running agy.
+  for (const [scenario, status, code] of [["login", 503, "gemini_login_required"], ["429", 429, "gemini_rate_limited"]] as const) {
+    for (const stream of [false, true]) {
+      for (const path of ["/v1/responses", "/v1/messages"]) {
+        const { provider, restore } = envProvider();
+        const server = await startTestServer([provider], routes);
+        try {
+          const text = `[[fake:${scenario}]] hi`;
+          const res = await server.post(path, path === "/v1/responses" ? { model: "gemini-test", input: text, stream }
+            : { model: "gemini-test", max_tokens: 100, stream, messages: [{ role: "user", content: text }] });
+          const label = `${path} ${scenario} stream=${stream}`;
+          assert.equal(res.status, status, label);
+          const body = await res.json();
+          if (path === "/v1/responses") assert.equal(body.error.code, code, label);
+          else assert.equal(body.type, "error", label);
+        } finally {
+          await server.close();
+          await provider.shutdown();
+          restore();
+        }
+      }
+    }
+  }
+});
+
 test("e2e /v1/messages: tool_use relayed through the translator and resumed on the live process", async () => {
   const { provider, restore } = envProvider();
   const server = await startTestServer([provider], routes);
