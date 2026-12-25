@@ -318,7 +318,9 @@ export class Session {
         if (ev.conversationId) this.conversationId = ev.conversationId;
         let events: JsonObject[];
         try { events = turn.mapper.result(ev); } catch (error) {
-          const kind = (error as { failureKind?: FailureKind }).failureKind ?? "failed";
+          let kind = (error as { failureKind?: FailureKind }).failureKind ?? "failed";
+          // agy may put the reason (e.g. a 429) only on stderr and a generic message in the result.
+          if (kind === "failed") kind = classifyFailure(this.diag);
           this.failTurn(this.owner.options.onFailure(kind));
           this.close();
           return;
@@ -363,6 +365,8 @@ export class Session {
     turn.queue.end();
     this.logTurn(turn, "success");
     this.turn = undefined;
+    // Diagnostics of a finished run must not classify a later turn's failure.
+    if (how === "result") this.diag = "";
   }
 
   private failTurn(error: Error): void {

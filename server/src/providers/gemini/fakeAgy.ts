@@ -1,6 +1,6 @@
 /**
  * TEST FIXTURE: a fake `agy` for the gemini provider tests (run with the current Node binary via
- * GEMINI_AGY_BIN=<this file>). It speaks the assumed stream-json protocol (see events.ts) and,
+ * GEMINI_AGY_BIN=<this file>). It speaks agy's stream-json protocol (`{"event":X,X:{...}}`, see events.ts) and,
  * like agy, starts the MCP servers from `<cwd>/.agents/mcp_config.json` to call broker tools.
  *
  * The scenario of each turn is chosen by a `[[fake:NAME]]` marker in the user text (default echo):
@@ -9,8 +9,13 @@
  *   tool2    two parallel broker calls
  *   builtin  built-in tool steps + denied_actions, then a short reply
  *   429      result ERROR with RESOURCE_EXHAUSTED (process stays up)
+ *   429-stderr     the 429 only on stderr, then a result ERROR with a generic message
+ *   noisy-ok       a retried 429 on stderr, then a normal reply
+ *   generic-error  result ERROR with a generic message
  *   tos      stderr 403 TOS_VIOLATION, exit 1
- *   login    stderr "authentication required", exit 1
+ *   tos-result     result ERROR with TOS_VIOLATION
+ *   login    result ERROR as agy 1.6.3 prints it when signed out, exit 1
+ *   login-stderr   stderr "authentication required", exit 1
  *   crash    stderr noise, exit 7
  *   tree     spawn a long-lived grandchild and echo its pid
  */
@@ -31,11 +36,13 @@ if (flag("--input-format") !== "stream-json" || flag("--output-format") !== "str
   process.exit(2);
 }
 const conversationId = flag("--conversation") ?? `conv-${randomBytes(6).toString("hex")}`;
-const emit = (e: Json) => process.stdout.write(JSON.stringify(e) + "\n");
+/** Real agy nests the payload under a key named after the event. */
+const emit = ({ type, ...payload }: Json) => process.stdout.write(JSON.stringify({ event: type, [type]: payload }) + "\n");
 const children: ChildProcess[] = [];
 let turn = 0;
 
-emit({ type: "init", cwd: process.cwd(), tools: ["read_file", "run_command", "read_url"], permission_mode: "strict", model: flag("--model") });
+process.stdout.write(JSON.stringify({ event: "init", conversation_id: conversationId,
+  init: { cwd: process.cwd(), tools: ["read_file", "run_command", "read_url"], permission_mode: "strict", model: flag("--model") } }) + "\n");
 
 class McpClient {
   private seq = 0;
@@ -121,11 +128,31 @@ async function runTurn(text: string): Promise<void> {
     case "429":
       emit({ type: "result", conversation_id: conversationId, status: "ERROR", error: "429 RESOURCE_EXHAUSTED: quota exhausted", num_turns: turn });
       return;
+    case "429-stderr":
+      // Reply only once stderr is flushed, and leave time for it to arrive first.
+      process.stderr.write("attempt 1 failed (RESOURCE_EXHAUSTED (code 429))\n", () => setTimeout(() =>
+        emit({ type: "result", conversation_id: conversationId, status: "ERROR", response: "", error: "agent execution terminated", num_turns: turn }), 200));
+      return;
+    case "noisy-ok":
+      await new Promise<void>(done => process.stderr.write("attempt 1 failed (RESOURCE_EXHAUSTED (code 429)), retrying\n", () => setTimeout(done, 200)));
+      say("fine"); finish("fine"); return;
+    case "generic-error":
+      emit({ type: "result", conversation_id: conversationId, status: "ERROR", response: "", error: "agent execution terminated", num_turns: turn });
+      return;
+    case "tos-result":
+      emit({ type: "result", conversation_id: conversationId, status: "ERROR", response: "", error: "403 PERMISSION_DENIED: TOS_VIOLATION", num_turns: turn });
+      return;
     case "tos":
       process.stderr.write("Error: 403 PERMISSION_DENIED ... TOS_VIOLATION\n");
       process.exit(1);
       return;
     case "login":
+      emit({ type: "result", conversation_id: "", status: "ERROR", response: "", error: "authentication failed or timed out", duration_seconds: 0, num_turns: 0,
+        usage: { input_tokens: 0, output_tokens: 0, thinking_tokens: 0, cache_read_tokens: 0, total_tokens: 0 }, finished_reason: "error" });
+      process.exitCode = 1;
+      process.stdin.destroy();
+      return;
+    case "login-stderr":
       process.stderr.write("Error: authentication required. Run agy to sign in.\n");
       process.exit(1);
       return;

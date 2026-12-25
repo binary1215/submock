@@ -191,16 +191,29 @@ test("429 starts a cooldown: 503 gemini_cooling_down until it expires, no retry"
   } finally { await p.shutdown(); }
 });
 
+test("429 reported only on stderr starts the cooldown; stderr of a finished turn is not reused", async () => {
+  const p = makeProvider();
+  try {
+    const first = await turn(p, { input: [user("[[fake:noisy-ok]] hi")] });
+    assert.equal(textOf(first.response), "fine");
+    await rejects(turn(p, { input: [user("[[fake:noisy-ok]] hi"), ...first.response.output, user("[[fake:generic-error]] again")] }), 502, "gemini_cli_failed");
+    await rejects(turn(p, { input: "[[fake:429-stderr]] hi" }), 429, "gemini_rate_limited");
+    await rejects(turn(p, { input: "hi" }), 503, "gemini_cooling_down");
+  } finally { await p.shutdown(); }
+});
+
 test("TOS_VIOLATION trips the breaker; login and crash map to sanitized errors", async () => {
   const p = makeProvider();
   try {
     await rejects(turn(p, { input: "[[fake:tos]] hi" }), 403, "account_blocked", true);
+    await rejects(turn(p, { input: "[[fake:tos-result]] hi" }), 403, "account_blocked", true);
     await rejects(turn(p, { input: "[[fake:crash]] hi" }), 502, "gemini_cli_failed", false);
     await assert.rejects(turn(p, { input: "[[fake:crash]] hi" }), (e: ProxyError) => !e.message.includes("segfault"));
     await rejects(turn(p, { input: "[[fake:login]] hi" }), 503, "gemini_login_required");
     assert.equal((await p.status()).state, "login_required");
     await turn(p, { input: "hi" });
     assert.equal((await p.status()).state, "ready", "a successful turn clears the login flag");
+    await rejects(turn(p, { input: "[[fake:login-stderr]] hi" }), 503, "gemini_login_required");
   } finally { await p.shutdown(); }
 });
 
